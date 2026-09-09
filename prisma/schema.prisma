@@ -1,0 +1,111 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  role         String        @default("GUEST") // GUEST | HOST | ADMIN
+  phone        String?
+  avatarUrl    String?
+  status       String        @default("ACTIVE") // ACTIVE | SUSPENDED
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  restaurants  Restaurant[]  @relation("HostRestaurants")
+  reservations Reservation[]
+
+  @@map("users")
+}
+
+model Restaurant {
+  id                  String        @id @default(cuid())
+  ownerId             String
+  owner               User          @relation("HostRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
+  name                String
+  slug                String        @unique
+  description         String
+  cuisine             String
+  city                String
+  address             String
+  photos              String        @default("[]") // JSON string array of image URLs
+  openingHours        String        @default("[]") // JSON string array of daily shifts
+  slotDurationMinutes Int           @default(90)
+  status              String        @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED
+  isFeatured          Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  zones               TableZone[]
+  tables              TableItem[]
+  reservations        Reservation[]
+
+  @@index([city])
+  @@index([status])
+  @@index([cuisine])
+  @@map("restaurants")
+}
+
+model TableZone {
+  id           String      @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String      // Indoor, Patio, Rooftop, Bar
+  description  String?
+  createdAt    DateTime    @default(now())
+
+  tables       TableItem[]
+
+  @@index([restaurantId])
+  @@map("table_zones")
+}
+
+model TableItem {
+  id           String        @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  zoneId       String
+  zone         TableZone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  label        String        // Table 4, Booth B, Bar 1
+  minGuests    Int           @default(1)
+  maxGuests    Int           @default(4)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+
+  reservations Reservation[]
+
+  @@index([restaurantId])
+  @@index([zoneId])
+  @@map("table_items")
+}
+
+model Reservation {
+  id              String      @id @default(cuid())
+  restaurantId    String
+  restaurant      Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tableId         String
+  table           TableItem   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  guestId         String?
+  guest           User?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  startTime       DateTime
+  endTime         DateTime
+  guestCount      Int
+  status          String      @default("CONFIRMED") // CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW
+  guestName       String
+  guestPhone      String
+  specialRequests String?
+  qrCodeToken     String      @unique
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([tableId, startTime, endTime])
+  @@index([restaurantId])
+  @@index([guestId])
+  @@map("reservations")
+}
