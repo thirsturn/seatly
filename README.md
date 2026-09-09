@@ -1,25 +1,21 @@
 # 🍽️ Seatly (TableStay) — Airbnb-Style Restaurant & Cafe Table Booking PWA
 
 > **Discover, reserve, and manage dining tables seamlessly.**  
-> A mobile-first Progressive Web App (PWA) built as a two-sided marketplace with an integrated System Admin Dashboard.
+> A mobile-first Progressive Web App (PWA) built as a two-sided marketplace connecting Diners with Restaurant & Cafe Hosts, managed through a central System Admin Dashboard.
 
 ---
 
 ## 📌 Table of Contents
 - [1. Executive Summary & Concept](#1-executive-summary--concept)
 - [2. The Three User Roles](#2-the-three-user-roles)
-  - [A. Guests (Diners)](#a-guests-diners--mobile-pwa)
-  - [B. Hosts (Restaurant & Cafe Owners)](#b-hosts-restaurant--cafe-owners--host-portal)
-  - [C. System Administrators](#c-system-administrators--super-admin-dashboard)
-- [3. System Architecture](#3-system-architecture)
-- [4. Technology Stack](#4-technology-stack)
-- [5. Data Model & Database Schema](#5-data-model--database-schema)
-- [6. Core Workflows](#6-core-workflows)
-  - [Venue & Table Setup Flow](#venue--table-setup-flow-host)
-  - [Reservation & QR Pass Flow](#reservation--qr-pass-flow-guest)
-  - [Floor Check-In Flow](#floor-check-in-flow-host)
-  - [Admin Approval & Moderation Flow](#admin-approval--moderation-flow-admin)
-- [7. PWA & Offline Strategy](#7-pwa--offline-strategy)
+- [3. System Architecture Diagram](#3-system-architecture-diagram)
+- [4. Database Schema (ERD) & Entity Details](#4-database-schema-erd--entity-details)
+- [5. Core Architectural Safeguards & Logic](#5-core-architectural-safeguards--logic)
+  - [A. Double-Booking Prevention (Transactional Lock)](#a-double-booking-prevention-transactional-lock)
+  - [B. PWA Dual-Tier Caching & Offline Pass](#b-pwa-dual-tier-caching--offline-pass)
+  - [C. Venue Moderation & Approval Pipeline](#c-venue-moderation--approval-pipeline)
+- [6. Technology Stack](#6-technology-stack)
+- [7. Core Workflows](#7-core-workflows)
 - [8. Project Directory Layout](#8-project-directory-layout)
 - [9. Phased Implementation Roadmap](#9-phased-implementation-roadmap)
 - [10. Quick Start & Local Setup](#10-quick-start--local-setup)
@@ -73,46 +69,165 @@
 
 ---
 
-## 3. System Architecture
+## 3. System Architecture Diagram
 
 ```mermaid
-graph TD
-    subgraph Client Layer (PWA)
-        Diner[Diner Mobile PWA]
-        Host[Host / Manager Portal]
-        Admin[System Admin Dashboard]
+flowchart TB
+    %% Client Tier
+    subgraph ClientLayer["🖥️ Client Tier (PWA & Web)"]
+        Diner["👤 Diner App (Mobile PWA)<br/>• Vibe & Cuisine Discovery<br/>• Dynamic Slot Picker<br/>• Scannable QR Pass (Offline)"]
+        Host["🏪 Host Portal (Tablet / Web)<br/>• Venue Onboarding & Shifts<br/>• Floor Plan & Table Builder<br/>• Live Reservation Timeline"]
+        Admin["🛡️ System Admin (Desktop)<br/>• KPI Analytics & Platform GMV<br/>• Venue Approval Queue<br/>• User & Host Moderation"]
     end
 
-    subgraph Service Worker Layer
-        SW[Service Worker & Cache Storage]
-        Manifest[Web App Manifest]
+    %% PWA Service Worker Layer
+    subgraph PWALayer["⚡ Progressive Web App Engine"]
+        SW["Service Worker (Workbox)<br/>• Precached Shell (HTML/CSS/JS)<br/>• Offline Pass Wallet (Cache-First)<br/>• Network-First Listings"]
+        Manifest["Web App Manifest<br/>• Standalone App Window<br/>• Custom App Badges & Icons"]
     end
 
-    subgraph Application Server (Next.js App Router)
-        Auth[Auth & Role-Based Middleware]
-        API[Server Actions & REST API]
-        SSE[Real-time SSE / Notification Engine]
-        BookingEngine[Slot Allocation & Conflict Lock]
+    %% Application Server Tier
+    subgraph AppServer["⚙️ Application Server (Next.js 15 App Router)"]
+        AuthMid["Auth & RBAC Middleware<br/>(GUEST | HOST | ADMIN)"]
+        SlotEngine["Slot Allocation & Conflict Lock<br/>(Double-Booking Guard)"]
+        QREngine["Dynamic QR Code Generator & Validator"]
+        RealtimeNotif["Real-time SSE / WebSockets<br/>(Instant Host Check-in Alerts)"]
     end
 
-    subgraph Persistence Layer
-        DB[(PostgreSQL / SQLite via Prisma ORM)]
+    %% Database Tier
+    subgraph Persistence["🗄️ Persistence Layer (Prisma ORM)"]
+        DB[("PostgreSQL / SQLite Database<br/>• Users & Roles<br/>• Restaurants & Shifts<br/>• Seating Zones & Tables<br/>• Reservations & QR Tokens")]
     end
 
-    Diner --> SW
-    SW --> API
-    Host --> API
-    Admin --> API
-    API --> Auth
-    API --> BookingEngine
-    BookingEngine --> DB
-    API --> SSE
-    SSE -.-> Host
+    %% Connections
+    Diner <--> SW
+    SW <--> AppServer
+    Host <--> AppServer
+    Admin <--> AppServer
+    
+    AppServer --> AuthMid
+    AuthMid --> SlotEngine
+    SlotEngine --> QREngine
+    AppServer <--> Persistence
+    SlotEngine -.-> RealtimeNotif
+    RealtimeNotif -.-> Host
 ```
 
 ---
 
-## 4. Technology Stack
+## 4. Database Schema (ERD) & Entity Details
+
+```mermaid
+erDiagram
+    users ||--o{ restaurants : "owns (HOST)"
+    users ||--o{ reservations : "places (GUEST)"
+    restaurants ||--o{ table_zones : "organizes"
+    restaurants ||--o{ table_items : "contains"
+    table_zones ||--o{ table_items : "groups"
+    restaurants ||--o{ reservations : "receives"
+    table_items ||--o{ reservations : "allocated_to"
+
+    users {
+        string id PK "cuid"
+        string email UK "unique email"
+        string name "Full name"
+        string role "GUEST | HOST | ADMIN"
+        string phone "Contact number"
+        string avatar_url "Profile image"
+        string status "ACTIVE | SUSPENDED"
+        datetime created_at
+    }
+
+    restaurants {
+        string id PK "cuid"
+        string owner_id FK "users.id"
+        string name "Restaurant / Cafe Name"
+        string slug UK "URL slug"
+        string description "Bio, vibe description"
+        string cuisine "Italian, Specialty Coffee, etc."
+        string city "City / Neighborhood"
+        string address "Physical address"
+        json photos "Array of photo URLs"
+        json opening_hours "Daily shifts (e.g. 11:00-22:00)"
+        int slot_duration_minutes "Default 90 mins"
+        string status "PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED"
+        boolean is_featured "Featured badge flag"
+        datetime created_at
+    }
+
+    table_zones {
+        string id PK "cuid"
+        string restaurant_id FK "restaurants.id"
+        string name "Indoor, Patio, Rooftop, Bar"
+        string description "Seating area details"
+    }
+
+    table_items {
+        string id PK "cuid"
+        string restaurant_id FK "restaurants.id"
+        string zone_id FK "table_zones.id"
+        string label "Table 4, Booth B, Bar 1"
+        int min_guests "Min capacity (e.g. 2)"
+        int max_guests "Max capacity (e.g. 4)"
+        boolean is_active "Operational toggle"
+    }
+
+    reservations {
+        string id PK "cuid"
+        string restaurant_id FK "restaurants.id"
+        string table_id FK "table_items.id"
+        string guest_id FK "users.id (nullable for walk-ins)"
+        datetime start_time "Indexed reservation start"
+        datetime end_time "start_time + slot_duration"
+        int guest_count "Party size"
+        string status "CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW"
+        string guest_name "Guest contact name"
+        string guest_phone "Guest phone"
+        string special_requests "Booth requested, birthday, etc."
+        string qr_code_token UK "Dynamic verification token"
+        datetime created_at
+    }
+```
+
+### Table Relationships & Indexes
+| Entity | Primary Key | Foreign Keys | Key Indexes |
+|---|---|---|---|
+| `users` | `id` | - | `email` (Unique) |
+| `restaurants` | `id` | `owner_id` -> `users.id` | `slug` (Unique), `city`, `status` |
+| `table_zones` | `id` | `restaurant_id` -> `restaurants.id` | `restaurant_id` |
+| `table_items` | `id` | `zone_id` -> `table_zones.id`, `restaurant_id` -> `restaurants.id` | `restaurant_id`, `zone_id` |
+| `reservations` | `id` | `restaurant_id`, `table_id`, `guest_id` | `table_id, start_time, end_time`, `qr_code_token` (Unique) |
+
+---
+
+## 5. Core Architectural Safeguards & Logic
+
+### A. Double-Booking Prevention (Transactional Lock)
+When a diner initiates a reservation for a given table from `[requested_start]` to `[requested_end]`, an atomic check is executed within a database transaction:
+```sql
+SELECT id FROM reservations
+WHERE table_id = :table_id
+  AND status IN ('CONFIRMED', 'SEATED')
+  AND (start_time < :requested_end AND end_time > :requested_start)
+LIMIT 1;
+```
+If any overlapping record exists, the transaction fails gracefully, and the system prompts the diner with the next available time slot.
+
+### B. PWA Dual-Tier Caching & Offline Pass
+* **Network-First**: Discover feed & live availability searches. When connected, always fetches live data; if offline, falls back to the last viewed listings.
+* **Cache-First / Stale-While-Revalidate**:
+  - App shell assets (CSS, JS bundles, icons, font files).
+  - Confirmed reservation passes and QR tokens. This guarantees that diners walking into basements or underground cafes with zero cellular signal can still present their booking QR pass for host check-in.
+
+### C. Venue Moderation & Approval Pipeline
+1. Newly registered restaurants default to `status = PENDING_APPROVAL`.
+2. Venues in `PENDING_APPROVAL` are hidden from the public explore feed.
+3. System Admin inspects the listing details, photos, and table layout in the Admin Dashboard.
+4. Once verified, the Admin approves the venue -> status changes to `APPROVED`, publishing it instantly to diners.
+
+---
+
+## 6. Technology Stack
 
 | Layer | Technology | Purpose |
 |---|---|---|
@@ -126,82 +241,7 @@ graph TD
 
 ---
 
-## 5. Data Model & Database Schema
-
-```mermaid
-erDiagram
-    USER ||--o{ RESTAURANT : owns
-    USER ||--o{ RESERVATION : places
-    RESTAURANT ||--o{ TABLE_ZONE : defines
-    TABLE_ZONE ||--o{ TABLE_ITEM : contains
-    RESTAURANT ||--o{ RESERVATION : receives
-    TABLE_ITEM ||--o{ RESERVATION : assigned_to
-
-    USER {
-        string id PK
-        string email UK
-        string name
-        string role "GUEST | HOST | ADMIN"
-        string phone
-        string avatar_url
-        string status "ACTIVE | SUSPENDED"
-        datetime created_at
-    }
-
-    RESTAURANT {
-        string id PK
-        string owner_id FK
-        string name
-        string slug UK
-        string description
-        string cuisine
-        string city
-        string address
-        json photos
-        json opening_hours
-        int slot_duration_minutes
-        string status "PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED"
-        boolean is_featured
-        datetime created_at
-    }
-
-    TABLE_ZONE {
-        string id PK
-        string restaurant_id FK
-        string name "Indoor, Patio, Rooftop"
-        string description
-    }
-
-    TABLE_ITEM {
-        string id PK
-        string zone_id FK
-        string restaurant_id FK
-        string label "Table 12, Booth B"
-        int min_guests
-        int max_guests
-        boolean is_active
-    }
-
-    RESERVATION {
-        string id PK
-        string restaurant_id FK
-        string table_id FK
-        string guest_id FK
-        datetime start_time
-        datetime end_time
-        int guest_count
-        string status "CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW"
-        string guest_name
-        string guest_phone
-        string special_requests
-        string qr_code_token UK
-        datetime created_at
-    }
-```
-
----
-
-## 6. Core Workflows
+## 7. Core Workflows
 
 ### Venue & Table Setup Flow (Host)
 1. Host registers and navigates to `/host/new-venue`.
@@ -225,19 +265,6 @@ erDiagram
 1. System Admin accesses `/admin/venues`.
 2. Reviews restaurant details, uploaded photos, and table configurations.
 3. Clicks **Approve & Feature** -> Restaurant status updates to `APPROVED` and instantly appears on the public diner discovery feed.
-
----
-
-## 7. PWA & Offline Strategy
-
-* **Manifest Configuration** (`public/manifest.json`):
-  * `display: standalone` for an authentic native app appearance without browser chrome.
-  * Theme color `#0f172a` (slate dark) with custom app icon badges.
-* **Service Worker**:
-  * Caches static app shell (HTML, CSS, JS, Lucide icons).
-  * **Network-First with Offline Fallback**: Searches and listings fetch live data when online and gracefully show cached results when offline.
-  * **Cache-First for Confirmed Passes**: The `/bookings` screen and generated QR passes remain 100% accessible with zero internet connectivity.
-* **Install Prompts**: Custom "Install Seatly" in-app banner for iOS Safari and Android Chrome.
 
 ---
 
