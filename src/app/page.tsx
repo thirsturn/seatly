@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import Navbar from "@/components/ui/NavBar";
 import VibeFilterBar from "@/components/diner/VibeFilterBar";
 import VenueCard from "@/components/diner/VenueCard";
@@ -18,33 +19,35 @@ export default async function HomePage({ searchParams }: PageProps) {
   const query = resolvedParams.q || "";
 
   // 1. Build dynamic Prisma filter query
-  const whereClause: any = {
-    status: "APPROVED",
-  };
+  const andConditions: Prisma.RestaurantWhereInput[] = [];
 
   // Search by text query across name, cuisine, description, city
   if (query.trim()) {
-    whereClause.OR = [
-      { name: { contains: query } },
-      { cuisine: { contains: query } },
-      { city: { contains: query } },
-      { description: { contains: query } },
-    ];
+    andConditions.push({
+      OR: [
+        { name: { contains: query } },
+        { cuisine: { contains: query } },
+        { city: { contains: query } },
+        { description: { contains: query } },
+      ],
+    });
   }
 
   // Filter by vibe in description, cuisine, or zone name
   if (vibe !== "all") {
-    whereClause.AND = [
-      ...(whereClause.AND || []),
-      {
-        OR: [
-          { description: { contains: vibe } },
-          { cuisine: { contains: vibe } },
-          { zones: { some: { name: { contains: vibe } } } },
-        ],
-      },
-    ];
+    andConditions.push({
+      OR: [
+        { description: { contains: vibe } },
+        { cuisine: { contains: vibe } },
+        { zones: { some: { name: { contains: vibe } } } },
+      ],
+    });
   }
+
+  const whereClause: Prisma.RestaurantWhereInput = {
+    status: "APPROVED",
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
+  };
 
   // 2. Fetch approved venues with seating zones included
   const venues = await prisma.restaurant.findMany({
