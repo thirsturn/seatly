@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+  --font-urbanist: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+
+  /* Tangerine palette */
+  --color-tangerine-50: #fff7ed;
+  --color-tangerine-100: #ffedd5;
+  --color-tangerine-200: #fed7aa;
+  --color-tangerine-300: #fdba74;
+  --color-tangerine-400: #fb923c;
+  --color-tangerine-500: #ff7a00;
+  --color-tangerine-600: #ea580c;
+  --color-tangerine-700: #c2410c;
+  --color-tangerine-800: #9a3412;
+  --color-tangerine-900: #7c2d12;
+  --color-tangerine-950: #431407;
+  --color-tangerine: #ff7a00;
+
+  /* Black surfaces */
+  --color-black-pure: #000000;
+  --color-black-surface: #0a0a0c;
+  --color-black-card: #111115;
+  --color-black-border: #1e1e24;
+
+  /* Brand theme tokens */
+  --color-brand-blue: #2563eb;
+  --color-brand-tangerine: #ff7a00;
+  --color-brand-black: #000000;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --background: #000000;
+  --foreground: #f4f4f5;
+  --font-urbanist: "Urbanist", sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
 }
