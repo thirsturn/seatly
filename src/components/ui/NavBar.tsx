@@ -1,0 +1,137 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { 
+    Ticket,
+    Store, 
+    ShieldCheck, 
+    Menu, 
+    X, 
+    MapPin, 
+    Compass 
+} from "lucide-react";
+
+export default function Navbar() {
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Helper to determine active link styling
+  const isActive = (path: string) => {
+    if (path === "/") return pathname === "/";
+    return pathname.startsWith(path);
+  };
+
+  return (
+    <header className="sticky top-0 z-50 w-full bg-black/80 backdrop-blur-md border-b border-neutral-800/80">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        
+        {/* Left: Brand Logo & City Badge */}
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-blue-400 via-sky-300 to-tangerine-500 bg-clip-text text-transparent">
+              Seatly
+            </span>
+          </Link>
+
+          {/* Location Badge (Desktop) */}
+          <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900/90 border border-neutral-800 text-xs text-neutral-400 font-medium">
+            <MapPin className="w-3.5 h-3.5 text-tangerine-400" />
+            <span>Seattle, WA</span>
+          </div>
+        </div>
+
+        {/* Center: Main Nav Links */}
+        <nav className="hidden md:flex items-center gap-1">
+          <Link
+            href="/"
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              isActive("/")
+                ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+            }`}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            Explore
+          </Link>
+          <Link
+            href="/bookings"
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              isActive("/bookings")
+                ? "bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/20"
+                : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+            }`}
+          >
+            <Ticket className="w-3.5 h-3.5" />
+            My Passes
+          </Link>
+        </nav>
+
+        {/* Mobile Hamburger Button */}
+        <div className="flex md:hidden">
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800"
+            aria-label="Toggle navigation menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Drawer Menu */}
+      {mobileMenuOpen && (
+        <div className="md:hidden px-4 pt-2 pb-6 bg-black/95 border-b border-neutral-800 space-y-4">
+          <div className="space-y-1 pt-2">
+            <Link
+              href="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+            >
+              <Compass className="w-4 h-4 text-blue-400" />
+              Explore Venues
+            </Link>
+            <Link
+              href="/bookings"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+            >
+              <Ticket className="w-4 h-4 text-tangerine-400" />
+              My Booking Passes
+            </Link>
+          </div>
+
+          <div className="pt-2 border-t border-neutral-800/80">
+            <div className="text-[11px] uppercase tracking-wider text-neutral-500 font-semibold px-3 mb-2">
+              Role Switcher
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-center py-2 rounded-lg text-xs font-medium bg-neutral-900 text-neutral-300 border border-neutral-800"
+              >
+                Diner
+              </Link>
+              <Link
+                href="/host/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-center py-2 rounded-lg text-xs font-medium bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/30"
+              >
+                Host
+              </Link>
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-center py-2 rounded-lg text-xs font-medium bg-neutral-900 text-neutral-300 border border-neutral-800"
+              >
+                Admin
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
