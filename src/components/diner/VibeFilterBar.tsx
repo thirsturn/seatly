@@ -29,7 +29,7 @@ export default function VibeFilterBar() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
   const currentVibe = searchParams.get("vibe") || "all";
   const currentQuery = searchParams.get("q") || "";
