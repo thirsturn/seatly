@@ -9,8 +9,6 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Utensils, 
-  Users, 
-  Sparkles,
   ArrowRight
 } from "lucide-react";
 
@@ -38,7 +36,7 @@ export default function QRScannerModal({
   // 1. Initialize Camera when in "camera" mode
   useEffect(() => {
     let stream: MediaStream | null = null;
-    let intervalId: any = null;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
 
     const startCamera = async () => {
       if (!isOpen || mode !== "camera") return;
@@ -55,14 +53,14 @@ export default function QRScannerModal({
 
           // Native browser BarcodeDetector API if supported
           if ("BarcodeDetector" in window) {
-            // @ts-ignore
+            // @ts-expect-error BarcodeDetector is experimental in standard TS lib
             const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
             intervalId = setInterval(async () => {
               if (videoRef.current && videoRef.current.readyState === 4) {
                 try {
                   const codes = await detector.detect(videoRef.current);
                   if (codes.length > 0 && codes[0].rawValue) {
-                    clearInterval(intervalId);
+                    if (intervalId) clearInterval(intervalId);
                     handleVerify(codes[0].rawValue);
                   }
                 } catch {

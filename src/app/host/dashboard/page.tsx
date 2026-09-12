@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import LiveFloorMatrix, { TableWithStatus } from "@/components/host/liveFloorMatrix";
 import Link from "next/link";
-import { Store, QrCode, SlidersHorizontal, Plus } from "lucide-react";
+import { Store, QrCode } from "lucide-react";
 
 export default async function HostDashboardPage() {
   // Query the default demo host restaurant with zones and tables

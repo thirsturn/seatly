@@ -2,15 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { seatGuest, clearTable, seatWalkIn } from "@/app/actions/host-operations";
+import QRScannerModal from "@/components/host/QRScannerModal";
 import { 
-  Utensils, 
   Users, 
   Clock, 
-  CheckCircle2, 
   UserCheck, 
-  Sparkles, 
   LogOut,
-  Plus
+  Plus,
+  Camera
 } from "lucide-react";
 
 export interface TableWithStatus {
@@ -41,6 +40,7 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
   const [tables, setTables] = useState<TableWithStatus[]>(initialTables);
   const [selectedZone, setSelectedZone] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   // Walk-in modal state
   const [walkInModalTable, setWalkInModalTable] = useState<TableWithStatus | null>(null);
@@ -174,37 +174,49 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
         </div>
       </div>
 
-      {/* 2. Zone Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
+      {/* 2. Controls Toolbar: Zone Filter Tabs & Scan QR Pass */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedZone("all")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+              selectedZone === "all"
+                ? "bg-tangerine-500 text-black border-tangerine-400 shadow-md shadow-tangerine-500/20"
+                : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
+            }`}
+          >
+            All Zones ({totalTables})
+          </button>
+          {zones.map((zone) => {
+            const isSelected = selectedZone === zone.id;
+            const zoneTableCount = tables.filter((t) => t.zoneId === zone.id).length;
+            return (
+              <button
+                key={zone.id}
+                type="button"
+                onClick={() => setSelectedZone(zone.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border whitespace-nowrap ${
+                  isSelected
+                    ? "bg-tangerine-500 text-black border-tangerine-400 shadow-md shadow-tangerine-500/20"
+                    : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
+                }`}
+              >
+                {zone.name} ({zoneTableCount})
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scan Diner QR Pass Trigger Button */}
         <button
           type="button"
-          onClick={() => setSelectedZone("all")}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
-            selectedZone === "all"
-              ? "bg-tangerine-500 text-black border-tangerine-400 shadow-md shadow-tangerine-500/20"
-              : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
-          }`}
+          onClick={() => setIsScannerOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-xs font-black shadow-lg shadow-tangerine-500/20 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
         >
-          All Zones ({totalTables})
+          <Camera className="w-4 h-4" />
+          <span>Scan Diner QR Pass</span>
         </button>
-        {zones.map((zone) => {
-          const isSelected = selectedZone === zone.id;
-          const zoneTableCount = tables.filter((t) => t.zoneId === zone.id).length;
-          return (
-            <button
-              key={zone.id}
-              type="button"
-              onClick={() => setSelectedZone(zone.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border whitespace-nowrap ${
-                isSelected
-                  ? "bg-tangerine-500 text-black border-tangerine-400 shadow-md shadow-tangerine-500/20"
-                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
-              }`}
-            >
-              {zone.name} ({zoneTableCount})
-            </button>
-          );
-        })}
       </div>
 
       {/* 3. The Interactive Tables Grid */}
@@ -411,6 +423,32 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
           </div>
         </div>
       )}
+
+      {/* 5. Live QR Code Scanner Modal */}
+      <QRScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onCheckInSuccess={(reservation) => {
+          setTables((prev) =>
+            prev.map((t) =>
+              t.id === reservation.tableId
+                ? {
+                    ...t,
+                    status: "SEATED",
+                    activeReservation: {
+                      id: reservation.id,
+                      guestName: reservation.guestName,
+                      guestCount: reservation.guestCount,
+                      startTime: reservation.startTime,
+                      endTime: new Date(new Date(reservation.startTime).getTime() + 90 * 60000),
+                      specialRequests: reservation.specialRequests,
+                    },
+                  }
+                : t
+            )
+          );
+        }}
+      />
     </div>
   );
 }
