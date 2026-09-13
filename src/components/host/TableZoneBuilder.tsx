@@ -9,16 +9,12 @@ import {
   deleteTable 
 } from "@/app/actions/table-builder";
 import { 
-  Utensils, 
   Users, 
   Plus, 
   Trash2, 
   Power, 
-  CheckCircle2, 
   AlertCircle, 
-  X, 
-  Layers,
-  Sparkles
+  X 
 } from "lucide-react";
 
 export interface ZoneWithTables {
