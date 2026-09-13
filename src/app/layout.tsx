@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Urbanist } from "next/font/google";
 import "./globals.css";
+import MobileBottomNav from "@/components/ui/MobileBottomNav";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -49,8 +50,9 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white">
+      <body className="min-h-full flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white pb-20 md:pb-0">
         {children}
+        <MobileBottomNav />
       </body>
     </html>
   );
