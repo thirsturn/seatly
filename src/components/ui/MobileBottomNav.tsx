@@ -62,10 +62,10 @@ export default function MobileBottomNav() {
   const pathname = usePathname();
 
   return (
-    <div className="md:hidden fixed bottom-3 inset-x-0 z-40 px-4 pointer-events-none">
+    <div className="md:hidden fixed bottom-2 sm:bottom-3 inset-x-0 z-40 px-2 sm:px-4 pointer-events-none">
       <nav
         aria-label="Mobile Navigation Dock"
-        className="pointer-events-auto max-w-sm mx-auto bg-neutral-950/90 backdrop-blur-xl border border-neutral-800/90 rounded-2xl shadow-2xl shadow-black/80 px-2 py-1.5 flex items-center justify-around transition-all"
+        className="pointer-events-auto w-full max-w-sm mx-auto bg-neutral-950/90 backdrop-blur-xl border border-neutral-800/90 rounded-2xl shadow-2xl shadow-black/80 p-1 flex items-center justify-between transition-all"
       >
         {NAV_ITEMS.map((item) => {
           const active = item.isActive(pathname);
@@ -75,21 +75,21 @@ export default function MobileBottomNav() {
             <Link
               key={item.name}
               href={item.href}
-              className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-xl transition-all duration-200 active:scale-95 ${
+              className={`relative flex-1 flex flex-col items-center justify-center py-1.5 px-1 sm:px-2 rounded-xl transition-all duration-200 active:scale-95 ${
                 active
                   ? `${item.activeColor} ${item.activeBg} ${item.activeBorder} border font-semibold`
                   : "text-neutral-400 hover:text-neutral-200 font-medium"
               }`}
             >
               <div className="relative">
-                <Icon className={`w-5 h-5 transition-transform duration-200 ${active ? "scale-110" : ""}`} />
+                <Icon className={`w-4 sm:w-5 h-4 sm:h-5 transition-transform duration-200 ${active ? "scale-105" : ""}`} />
                 {active && (
                   <span
                     className={`absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${item.indicatorColor}`}
                   />
                 )}
               </div>
-              <span className={`text-[10px] tracking-tight mt-1 ${active ? "font-bold" : "font-medium"}`}>
+              <span className={`text-[10px] tracking-tight mt-0.5 truncate max-w-full ${active ? "font-bold" : "font-medium"}`}>
                 {item.name}
               </span>
             </Link>

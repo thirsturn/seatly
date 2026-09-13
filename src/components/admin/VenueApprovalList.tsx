@@ -75,7 +75,7 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
   return (
     <div className="space-y-6">
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         {[
           { id: "ALL", label: `All Venues (${venues.length})` },
           { id: "PENDING_APPROVAL", label: `Pending Approval (${venues.filter((v) => v.status === "PENDING_APPROVAL").length})` },
@@ -86,7 +86,7 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap flex-shrink-0 ${
               filter === tab.id
                 ? "bg-tangerine-500 text-black border-tangerine-400 shadow-sm"
                 : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
@@ -116,11 +116,11 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
           return (
             <div
               key={venue.id}
-              className="p-5 rounded-3xl bg-neutral-950/80 border border-neutral-800/90 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xl hover:border-neutral-700 transition-all"
+              className="p-4 sm:p-5 rounded-3xl bg-neutral-950/80 border border-neutral-800/90 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5 shadow-xl hover:border-neutral-700 transition-all"
             >
               {/* Left: Thumbnail & Details */}
-              <div className="flex items-start gap-4">
-                <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-neutral-900 flex-shrink-0 border border-neutral-800">
+              <div className="flex items-start gap-3.5 sm:gap-4">
+                <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-neutral-900 flex-shrink-0 border border-neutral-800">
                   <Image
                     src={coverPhoto}
                     alt={venue.name}
@@ -129,9 +129,9 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base font-black text-white">{venue.name}</h4>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm sm:text-base font-black text-white truncate">{venue.name}</h4>
                     
                     {/* Status Badge */}
                     {venue.status === "APPROVED" && (
@@ -172,7 +172,7 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
               </div>
 
               {/* Right: Moderation Action Buttons */}
-              <div className="flex items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800">
+              <div className="flex items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800 flex-wrap">
                 {/* Toggle Featured Button */}
                 <button
                   type="button"

@@ -75,8 +75,8 @@ export default function UserDirectoryList({ initialUsers }: UserDirectoryListPro
 
       {/* Users Table */}
       <div className="rounded-3xl bg-neutral-950/80 border border-neutral-800/90 overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto no-scrollbar">
+          <table className="w-full text-left text-xs min-w-[540px]">
             <thead className="bg-neutral-900/60 border-b border-neutral-800 text-neutral-400 uppercase tracking-wider text-[10px] font-bold">
               <tr>
                 <th className="px-5 py-3.5">User</th>

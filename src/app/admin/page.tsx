@@ -71,55 +71,55 @@ export default async function AdminDashboardPage() {
         </div>
 
         {/* 1. KPI Metrics Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800">
-            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-blue-400" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800 flex flex-col justify-between">
+            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 truncate">
+              <Store className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
               Total Venues
             </span>
             <div className="text-2xl sm:text-3xl font-black text-white mt-1">
               {totalVenuesCount}
             </div>
-            <span className="text-[11px] text-neutral-500">
+            <span className="text-[11px] text-neutral-500 truncate">
               {pendingVenuesCount > 0 ? (
-                <span className="text-tangerine-400 font-bold">{pendingVenuesCount} pending approval</span>
+                <span className="text-tangerine-400 font-bold">{pendingVenuesCount} pending</span>
               ) : (
-                "All venues reviewed"
+                "All reviewed"
               )}
             </span>
           </div>
 
-          <div className="p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800">
-            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5">
-              <Ticket className="w-3.5 h-3.5 text-tangerine-400" />
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800 flex flex-col justify-between">
+            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 truncate">
+              <Ticket className="w-3.5 h-3.5 text-tangerine-400 flex-shrink-0" />
               Gross Bookings
             </span>
             <div className="text-2xl sm:text-3xl font-black text-white mt-1">
               {totalReservationsCount}
             </div>
-            <span className="text-[11px] text-neutral-500">Total table passes issued</span>
+            <span className="text-[11px] text-neutral-500 truncate">Total passes issued</span>
           </div>
 
-          <div className="p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800">
-            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-purple-400" />
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-neutral-900/80 border border-neutral-800 flex flex-col justify-between">
+            <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 truncate">
+              <Users className="w-3.5 h-3.5 text-purple-400 flex-shrink-0" />
               Registered Users
             </span>
             <div className="text-2xl sm:text-3xl font-black text-white mt-1">
               {totalUsersCount}
             </div>
-            <span className="text-[11px] text-neutral-500">Guests, Hosts, & Admins</span>
+            <span className="text-[11px] text-neutral-500 truncate">Guests & Admins</span>
           </div>
 
-          <div className="p-5 rounded-2xl bg-neutral-900/80 border border-emerald-500/20 shadow-lg shadow-emerald-500/5">
-            <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+          <div className="p-3.5 sm:p-5 rounded-2xl bg-neutral-900/80 border border-emerald-500/20 shadow-lg shadow-emerald-500/5 flex flex-col justify-between">
+            <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5 truncate">
+              <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
               Platform Status
             </span>
-            <div className="text-2xl sm:text-3xl font-black text-white mt-1">
+            <div className="text-base sm:text-2xl font-black text-white mt-1 truncate" title="Operational">
               Operational
             </div>
-            <span className="text-[11px] text-neutral-500">All systems active</span>
+            <span className="text-[11px] text-neutral-500 truncate">All systems active</span>
           </div>
         </div>
 
