@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 
+import LocationBadge from "@/components/ui/LocationBadge";
+
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -27,17 +29,16 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         
         {/* Left: Brand Logo & City Badge */}
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 sm:gap-6">
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="text-xl font-black tracking-tight bg-gradient-to-r from-blue-600 via-sky-600 to-tangerine-500 dark:from-blue-400 dark:via-sky-300 dark:to-tangerine-500 bg-clip-text text-transparent">
               Seatly
             </span>
           </Link>
 
-          {/* Location Badge (Desktop) */}
-          <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900/90 border border-neutral-800 text-xs text-neutral-400 font-medium">
-            <MapPin className="w-3.5 h-3.5 text-tangerine-400" />
-            <span>Seattle, WA</span>
+          {/* Dynamic User Location Badge (Desktop) */}
+          <div className="hidden md:inline-flex">
+            <LocationBadge />
           </div>
         </div>
 
@@ -138,6 +139,14 @@ export default function Navbar() {
               <Ticket className="w-4 h-4 text-tangerine-400" />
               My Booking Passes
             </Link>
+          </div>
+
+          {/* Location in mobile drawer */}
+          <div className="pt-2 border-t border-neutral-800/80">
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900/60 border border-neutral-800">
+              <span className="text-xs font-semibold text-neutral-300">Dining City</span>
+              <LocationBadge isMobile={true} />
+            </div>
           </div>
 
           {/* Theme switcher option */}
