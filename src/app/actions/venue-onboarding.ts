@@ -11,6 +11,7 @@ export interface OnboardingInput {
   address: string;
   description: string;
   photoUrl?: string;
+  photos?: string[];
   openTime: string;
   closeTime: string;
   slotDurationMinutes: number;
@@ -26,6 +27,7 @@ export async function createVenueOnboarding(input: OnboardingInput) {
       address, 
       description, 
       photoUrl, 
+      photos,
       openTime, 
       closeTime, 
       slotDurationMinutes, 
@@ -59,10 +61,14 @@ export async function createVenueOnboarding(input: OnboardingInput) {
     }
 
     // 3. Prepare photos array JSON
-    const photosArray = [
-      photoUrl?.trim() ||
-        "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80",
-    ];
+    const validPhotos = (photos || []).map((p) => p.trim()).filter(Boolean);
+    const photosArray =
+      validPhotos.length > 0
+        ? validPhotos
+        : [
+            photoUrl?.trim() ||
+              "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80",
+          ];
 
     // 4. Create Restaurant in PENDING_APPROVAL status
     const restaurant = await prisma.restaurant.create({

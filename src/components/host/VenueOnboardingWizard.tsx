@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
 import { createVenueOnboarding } from "@/app/actions/venue-onboarding";
+import { uploadVenueImages } from "@/app/actions/upload-image";
+import Image from "next/image";
 import Link from "next/link";
 import { 
   Store, 
@@ -13,7 +15,13 @@ import {
   ArrowLeft, 
   Sparkles,
   ShieldCheck,
-  LayoutGrid
+  LayoutGrid,
+  Upload,
+  X,
+  Plus,
+  Loader2,
+  Image as ImageIcon,
+  Star
 } from "lucide-react";
 
 export default function VenueOnboardingWizard() {
@@ -28,7 +36,15 @@ export default function VenueOnboardingWizard() {
   const [city, setCity] = useState("Seattle");
   const [address, setAddress] = useState("");
   const [description, setDescription] = useState("");
+  
+  // Image Upload State
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
   const [photoUrl, setPhotoUrl] = useState("");
+  const [showUrlInput, setShowUrlInput] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [openTime, setOpenTime] = useState("08:00");
   const [closeTime, setCloseTime] = useState("22:00");
@@ -54,18 +70,99 @@ export default function VenueOnboardingWizard() {
     );
   };
 
+  // Image Upload Handlers
+  const handleFiles = async (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
+
+    if (uploadedPhotos.length + fileArray.length > 8) {
+      setUploadError("Maximum 8 photos allowed per restaurant.");
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError(null);
+
+    const formData = new FormData();
+    fileArray.forEach((file) => formData.append("files", file));
+
+    try {
+      const res = await uploadVenueImages(formData);
+      if (res.success && res.urls) {
+        setUploadedPhotos((prev) => [...prev, ...res.urls!]);
+      } else {
+        setUploadError(res.error || "Failed to upload image(s).");
+      }
+    } catch {
+      setUploadError("An error occurred during upload. Please try again.");
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleRemovePhoto = (indexToRemove: number) => {
+    setUploadedPhotos((prev) => prev.filter((_, i) => i !== indexToRemove));
+  };
+
+  const handleSetCoverPhoto = (indexToPromote: number) => {
+    setUploadedPhotos((prev) => {
+      const item = prev[indexToPromote];
+      const rest = prev.filter((_, i) => i !== indexToPromote);
+      return [item, ...rest];
+    });
+  };
+
+  const handleAddUrl = () => {
+    const trimmed = photoUrl.trim();
+    if (!trimmed) return;
+    if (uploadedPhotos.includes(trimmed)) {
+      setUploadError("This image URL has already been added.");
+      return;
+    }
+    setUploadedPhotos((prev) => [...prev, trimmed]);
+    setPhotoUrl("");
+    setUploadError(null);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     startTransition(async () => {
+      const photosToSubmit = uploadedPhotos.length > 0
+        ? uploadedPhotos
+        : (photoUrl.trim() ? [photoUrl.trim()] : []);
+
       const res = await createVenueOnboarding({
         name,
         cuisine,
         city,
         address,
         description,
-        photoUrl,
+        photos: photosToSubmit,
+        photoUrl: photosToSubmit[0] || undefined,
         openTime,
         closeTime,
         slotDurationMinutes: slotDuration,
@@ -243,15 +340,181 @@ export default function VenueOnboardingWizard() {
                   />
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-neutral-300 block mb-1">Cover Photo Image URL (Optional)</label>
+                {/* Image Upload from Computer Section */}
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <label className="text-xs font-bold text-neutral-300 block">
+                        Restaurant Photos & Gallery
+                      </label>
+                      <span className="text-[11px] text-neutral-400">
+                        Upload images from your computer (first image will be your main Cover Photo)
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold text-neutral-500">
+                      {uploadedPhotos.length}/8 photos
+                    </span>
+                  </div>
+
+                  {/* Hidden File Input */}
                   <input
-                    type="url"
-                    value={photoUrl}
-                    onChange={(e) => setPhotoUrl(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500"
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        handleFiles(e.target.files);
+                      }
+                    }}
                   />
+
+                  {/* Drag & Drop Upload Zone */}
+                  <div
+                    onDragEnter={handleDrag}
+                    onDragLeave={handleDrag}
+                    onDragOver={handleDrag}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`relative cursor-pointer p-6 sm:p-8 rounded-2xl border-2 border-dashed transition-all text-center flex flex-col items-center justify-center space-y-2.5 ${
+                      dragActive
+                        ? "border-tangerine-500 bg-tangerine-500/10 scale-[1.01]"
+                        : "border-neutral-800 hover:border-tangerine-500/50 bg-neutral-900/50 hover:bg-neutral-900/80"
+                    } ${isUploading ? "opacity-60 pointer-events-none" : ""}`}
+                  >
+                    <div className="w-12 h-12 rounded-2xl bg-neutral-800/80 border border-neutral-700/60 flex items-center justify-center text-tangerine-400 group-hover:scale-105 transition-transform shadow-md">
+                      {isUploading ? (
+                        <Loader2 className="w-6 h-6 animate-spin text-tangerine-400" />
+                      ) : (
+                        <Upload className="w-6 h-6" />
+                      )}
+                    </div>
+
+                    <div>
+                      <span className="text-xs font-bold text-white block">
+                        {isUploading ? "Uploading photos from computer..." : "Click or drag restaurant photos from your computer"}
+                      </span>
+                      <p className="text-[11px] text-neutral-400 mt-0.5">
+                        Supports JPEG, PNG, WEBP, or AVIF (up to 10MB each)
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isUploading}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold border border-neutral-700 transition-colors shadow-sm pointer-events-none"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-tangerine-400" />
+                      <span>Browse Files</span>
+                    </button>
+                  </div>
+
+                  {/* Upload Error Banner */}
+                  {uploadError && (
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+                      <span>{uploadError}</span>
+                    </div>
+                  )}
+
+                  {/* Uploaded Photos Thumbnails Grid */}
+                  {uploadedPhotos.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {uploadedPhotos.map((photo, idx) => {
+                          const isCover = idx === 0;
+                          return (
+                            <div
+                              key={photo + idx}
+                              className={`group relative aspect-[4/3] rounded-xl overflow-hidden border bg-neutral-900 shadow-md ${
+                                isCover ? "border-tangerine-500 ring-2 ring-tangerine-500/30" : "border-neutral-800"
+                              }`}
+                            >
+                              <Image
+                                src={photo}
+                                alt={`Venue photo ${idx + 1}`}
+                                fill
+                                sizes="(max-width: 640px) 50vw, 25vw"
+                                className="object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+
+                              {/* Gradient overlay on hover */}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40 opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none" />
+
+                              {/* Cover Badge */}
+                              {isCover ? (
+                                <div className="absolute top-2 left-2 z-10">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tangerine-500 text-black text-[10px] font-black shadow-md tracking-wider uppercase">
+                                    <Star className="w-2.5 h-2.5 fill-black" />
+                                    Cover
+                                  </span>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSetCoverPhoto(idx);
+                                  }}
+                                  className="absolute top-2 left-2 z-10 opacity-0 group-hover:opacity-100 px-1.5 py-0.5 rounded-md bg-black/80 hover:bg-black text-neutral-200 hover:text-white text-[10px] font-medium border border-white/20 transition-all shadow-sm"
+                                  title="Set as main cover photo"
+                                >
+                                  Make Cover
+                                </button>
+                              )}
+
+                              {/* Remove Button */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemovePhoto(idx);
+                                }}
+                                className="absolute top-2 right-2 z-10 w-6 h-6 rounded-lg bg-black/80 hover:bg-rose-600 text-neutral-300 hover:text-white flex items-center justify-center border border-white/20 transition-colors shadow-sm"
+                                aria-label="Remove photo"
+                                title="Remove photo"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Optional URL Accordion / Fallback Toggle */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowUrlInput(!showUrlInput)}
+                      className="text-[11px] font-semibold text-tangerine-400 hover:text-tangerine-300 hover:underline inline-flex items-center gap-1 transition-colors"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{showUrlInput ? "Hide web image URL option" : "Or add image via web URL..."}</span>
+                    </button>
+
+                    {showUrlInput && (
+                      <div className="mt-2 flex items-center gap-2 animate-in fade-in duration-150">
+                        <input
+                          type="url"
+                          value={photoUrl}
+                          onChange={(e) => setPhotoUrl(e.target.value)}
+                          placeholder="https://images.unsplash.com/..."
+                          className="flex-1 px-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddUrl}
+                          disabled={!photoUrl.trim()}
+                          className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold border border-neutral-700 transition-colors disabled:opacity-40"
+                        >
+                          Add URL
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
