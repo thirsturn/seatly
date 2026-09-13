@@ -164,10 +164,7 @@ export default function Navbar() {
 
           {/* Location in mobile drawer */}
           <div className="pt-2 border-t border-neutral-800/80">
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900/60 border border-neutral-800">
-              <span className="text-xs font-semibold text-neutral-300">Dining City</span>
-              <LocationBadge isMobile={true} />
-            </div>
+            <LocationBadge isMobile={true} />
           </div>
 
           {/* Theme switcher option */}

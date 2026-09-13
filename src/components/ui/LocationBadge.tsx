@@ -10,7 +10,8 @@ import {
   X, 
   Building2, 
   Check, 
-  Sparkles 
+  Sparkles,
+  ChevronDown 
 } from "lucide-react";
 import { getAvailableCities, CityVenueCount } from "@/app/actions/cities";
 
@@ -270,6 +271,189 @@ export default function LocationBadge({ className = "", isMobile = false }: Loca
     setSearchQuery("");
   };
 
+  const dropdownContent = (
+    <>
+      {/* Search Input Bar */}
+      <div className="relative flex items-center">
+        <Search className="absolute left-3 w-4 h-4 text-neutral-400 pointer-events-none" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search city, area or landmark..."
+          className="w-full pl-9 pr-8 py-2 rounded-xl bg-neutral-900 border border-neutral-700/80 text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-tangerine-500 transition-colors"
+        />
+        {searchQuery ? (
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="absolute right-2.5 p-0.5 rounded-md text-neutral-400 hover:text-white"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        ) : isSearching ? (
+          <Loader2 className="absolute right-2.5 w-3.5 h-3.5 text-tangerine-400 animate-spin" />
+        ) : null}
+      </div>
+
+      {/* Current GPS Action */}
+      <button
+        type="button"
+        onClick={() => {
+          detectLocation(true);
+          setIsOpen(false);
+        }}
+        disabled={isLocating}
+        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tangerine-500/10 hover:bg-tangerine-500/20 border border-tangerine-500/30 text-tangerine-400 text-xs font-semibold transition-colors text-left"
+      >
+        <Crosshair className="w-4 h-4 flex-shrink-0" />
+        <div className="flex-1">
+          <span>Use current GPS location</span>
+          <p className="text-[10px] text-neutral-400 font-normal">
+            Detect location via device coordinates
+          </p>
+        </div>
+      </button>
+
+      {/* Suggestions List */}
+      <div className="space-y-1 max-h-60 overflow-y-auto no-scrollbar pt-1">
+        {/* When typing: Show matching suggestions */}
+        {searchQuery.trim() ? (
+          suggestions.length > 0 ? (
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-bold px-2 pb-1">
+                Location Suggestions
+              </div>
+              {suggestions.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(s)}
+                  className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-neutral-900 text-left transition-colors group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <MapPin
+                      className={`w-4 h-4 flex-shrink-0 ${
+                        s.isVenueCity ? "text-tangerine-400" : "text-neutral-500 group-hover:text-neutral-300"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold text-neutral-200 block truncate group-hover:text-white">
+                        {s.primary}
+                      </span>
+                      <span className="text-[10px] text-neutral-400 block truncate">
+                        {s.secondary}
+                      </span>
+                    </div>
+                  </div>
+
+                  {s.isVenueCity && (
+                    <span className="px-2 py-0.5 rounded-full bg-tangerine-500/20 text-tangerine-400 text-[10px] font-bold whitespace-nowrap flex-shrink-0">
+                      {s.venueCount} spot{s.venueCount && s.venueCount > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : !isSearching ? (
+            <div className="p-4 text-center text-xs text-neutral-400 space-y-1">
+              <p>No locations found matching &ldquo;{searchQuery}&rdquo;</p>
+              <button
+                type="button"
+                onClick={() => handleSelectSuggestion(searchQuery)}
+                className="text-tangerine-400 font-semibold hover:underline text-xs inline-flex items-center gap-1 mt-1"
+              >
+                <span>Use &ldquo;{searchQuery}&rdquo; anyway</span>
+                <Check className="w-3 h-3" />
+              </button>
+            </div>
+          ) : null
+        ) : (
+          /* When empty: Show Popular / Registered Cities */
+          availableCities.length > 0 && (
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-bold px-2 pb-1 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-tangerine-400" />
+                <span>Popular Dining Cities</span>
+              </div>
+              {availableCities.map((c) => (
+                <button
+                  key={c.city}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(c.city)}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-neutral-900 text-left transition-colors group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Building2 className="w-4 h-4 text-tangerine-400 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-neutral-200 group-hover:text-white">
+                      {c.city}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 text-[10px] font-semibold">
+                    {c.count} venue{c.count > 1 ? "s" : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+    </>
+  );
+
+  // Mobile Version: Full-width inline expandable accordion card in the drawer
+  if (isMobile) {
+    return (
+      <div
+        ref={containerRef}
+        className={`w-full rounded-xl bg-neutral-900/60 border border-neutral-800 overflow-hidden transition-all ${className}`}
+      >
+        {/* Header Trigger Row */}
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="w-full flex items-center justify-between px-3.5 py-2.5 text-left hover:bg-neutral-800/40 transition-colors"
+          aria-expanded={isOpen}
+        >
+          <span className="text-xs font-semibold text-neutral-300">Dining City</span>
+
+          <div
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neutral-900/90 border text-xs text-neutral-300 font-medium transition-all shadow-sm ${
+              isOpen
+                ? "border-tangerine-500/60 ring-2 ring-tangerine-500/20 text-white"
+                : "border-neutral-800 hover:border-neutral-700"
+            }`}
+          >
+            {isLocating ? (
+              <Loader2 className="w-3.5 h-3.5 text-tangerine-400 animate-spin flex-shrink-0" />
+            ) : (
+              <MapPin className="w-3.5 h-3.5 text-tangerine-400 flex-shrink-0" />
+            )}
+
+            <span className="truncate max-w-[140px] text-left">
+              {location}
+            </span>
+
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-neutral-500 transition-transform duration-200 ${
+                isOpen ? "rotate-180 text-tangerine-400" : ""
+              }`}
+            />
+          </div>
+        </button>
+
+        {/* Inline Expandable Panel (Full width of the drawer, zero overflow) */}
+        {isOpen && (
+          <div className="p-3 pt-2.5 border-t border-neutral-800/80 space-y-3 animate-in fade-in slide-in-from-top-2 duration-150">
+            {dropdownContent}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Desktop Version: Sleek Navbar Trigger Pill with floating dropdown popover
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
       {/* Location Trigger Pill */}
@@ -291,144 +475,19 @@ export default function LocationBadge({ className = "", isMobile = false }: Loca
           {location}
         </span>
 
-        <span className="text-[10px] text-neutral-500 group-hover:text-neutral-400 ml-0.5">
-          ▼
-        </span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-neutral-500 group-hover:text-neutral-400 transition-transform duration-200 ${
+            isOpen ? "rotate-180 text-tangerine-400" : ""
+          }`}
+        />
       </button>
 
-      {/* Location Autocomplete Dropdown Popover */}
+      {/* Location Autocomplete Dropdown Popover (Desktop) */}
       {isOpen && (
         <div
-          className={`absolute ${
-            isMobile ? "right-0 left-auto" : "left-0"
-          } top-full mt-2 w-80 sm:w-96 rounded-2xl bg-neutral-950/95 backdrop-blur-xl border border-neutral-800/90 shadow-2xl shadow-black/80 z-50 p-3 space-y-3 animate-in fade-in zoom-in-95 duration-150`}
+          className="absolute left-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl bg-neutral-950/95 backdrop-blur-xl border border-neutral-800/90 shadow-2xl shadow-black/80 z-50 p-3 space-y-3 animate-in fade-in zoom-in-95 duration-150"
         >
-          {/* Search Input Bar */}
-          <div className="relative flex items-center">
-            <Search className="absolute left-3 w-4 h-4 text-neutral-400 pointer-events-none" />
-            <input
-              ref={inputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search city, area or landmark..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl bg-neutral-900 border border-neutral-700/80 text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-tangerine-500 transition-colors"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 p-0.5 rounded-md text-neutral-400 hover:text-white"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : isSearching ? (
-              <Loader2 className="absolute right-2.5 w-3.5 h-3.5 text-tangerine-400 animate-spin" />
-            ) : null}
-          </div>
-
-          {/* Current GPS Action */}
-          <button
-            type="button"
-            onClick={() => {
-              detectLocation(true);
-              setIsOpen(false);
-            }}
-            disabled={isLocating}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-tangerine-500/10 hover:bg-tangerine-500/20 border border-tangerine-500/30 text-tangerine-400 text-xs font-semibold transition-colors text-left"
-          >
-            <Crosshair className="w-4 h-4 flex-shrink-0" />
-            <div className="flex-1">
-              <span>Use current GPS location</span>
-              <p className="text-[10px] text-neutral-400 font-normal">
-                Detect location via device coordinates
-              </p>
-            </div>
-          </button>
-
-          {/* Suggestions List */}
-          <div className="space-y-1 max-h-60 overflow-y-auto no-scrollbar pt-1">
-            {/* When typing: Show matching suggestions */}
-            {searchQuery.trim() ? (
-              suggestions.length > 0 ? (
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-bold px-2 pb-1">
-                    Location Suggestions
-                  </div>
-                  {suggestions.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => handleSelectSuggestion(s)}
-                      className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-neutral-900 text-left transition-colors group"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <MapPin
-                          className={`w-4 h-4 flex-shrink-0 ${
-                            s.isVenueCity ? "text-tangerine-400" : "text-neutral-500 group-hover:text-neutral-300"
-                          }`}
-                        />
-                        <div className="min-w-0">
-                          <span className="text-xs font-bold text-neutral-200 block truncate group-hover:text-white">
-                            {s.primary}
-                          </span>
-                          <span className="text-[10px] text-neutral-400 block truncate">
-                            {s.secondary}
-                          </span>
-                        </div>
-                      </div>
-
-                      {s.isVenueCity && (
-                        <span className="px-2 py-0.5 rounded-full bg-tangerine-500/20 text-tangerine-400 text-[10px] font-bold whitespace-nowrap flex-shrink-0">
-                          {s.venueCount} spot{s.venueCount && s.venueCount > 1 ? "s" : ""}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              ) : !isSearching ? (
-                <div className="p-4 text-center text-xs text-neutral-400 space-y-1">
-                  <p>No locations found matching &ldquo;{searchQuery}&rdquo;</p>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectSuggestion(searchQuery)}
-                    className="text-tangerine-400 font-semibold hover:underline text-xs inline-flex items-center gap-1 mt-1"
-                  >
-                    <span>Use &ldquo;{searchQuery}&rdquo; anyway</span>
-                    <Check className="w-3 h-3" />
-                  </button>
-                </div>
-              ) : null
-            ) : (
-              /* When empty: Show Popular / Registered Cities */
-              availableCities.length > 0 && (
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-neutral-500 font-bold px-2 pb-1 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-tangerine-400" />
-                    <span>Popular Dining Cities</span>
-                  </div>
-                  {availableCities.map((c) => (
-                    <button
-                      key={c.city}
-                      type="button"
-                      onClick={() => handleSelectSuggestion(c.city)}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-neutral-900 text-left transition-colors group"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Building2 className="w-4 h-4 text-tangerine-400 flex-shrink-0" />
-                        <span className="text-xs font-semibold text-neutral-200 group-hover:text-white">
-                          {c.city}
-                        </span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 text-[10px] font-semibold">
-                        {c.count} venue{c.count > 1 ? "s" : ""}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )
-            )}
-          </div>
+          {dropdownContent}
         </div>
       )}
     </div>
