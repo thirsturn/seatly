@@ -203,8 +203,25 @@ export default function LocationBadge({ className = "", isMobile = false }: Loca
       });
 
       if (res.ok) {
-        const data = await res.json();
-        data.forEach((item: any) => {
+        interface NominatimItem {
+          place_id?: number | string;
+          address?: {
+            city?: string;
+            town?: string;
+            village?: string;
+            suburb?: string;
+            state?: string;
+            county?: string;
+            country?: string;
+          };
+          name?: string;
+          display_name: string;
+          lat: string;
+          lon: string;
+        }
+
+        const data: NominatimItem[] = await res.json();
+        data.forEach((item) => {
           const addr = item.address || {};
           const primaryName =
             addr.city ||

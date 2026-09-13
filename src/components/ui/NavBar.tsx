@@ -7,7 +7,6 @@ import {
     Ticket,
     Menu, 
     X, 
-    MapPin, 
     Compass 
 } from "lucide-react";
 import ThemeToggle from "@/components/theme/ThemeToggle";
