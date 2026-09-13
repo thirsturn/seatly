@@ -11,15 +11,22 @@
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "admin": "tsx scripts/admin-cli.ts",
+    "admin:login": "tsx scripts/admin-cli.ts login",
+    "admin:create": "tsx scripts/admin-cli.ts create",
+    "admin:list": "tsx scripts/admin-cli.ts list",
+    "admin:promote": "tsx scripts/admin-cli.ts promote"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "jose": "^6.2.12",
     "lucide-react": "^1.43.0",
     "next": "^15.5.25",
     "qrcode.react": "^4.2.0",
@@ -30,6 +37,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20.19.43",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
