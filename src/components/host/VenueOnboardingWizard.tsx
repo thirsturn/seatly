@@ -6,7 +6,6 @@ import Link from "next/link";
 import { 
   Store, 
   Clock, 
-  MapPin, 
   Layers, 
   CheckCircle2, 
   AlertCircle, 

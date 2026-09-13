@@ -128,7 +128,7 @@ export default function QRCodePass({ reservation, isHero = false }: QRCodePassPr
       isHero ? "max-w-2xl mx-auto ring-1 ring-tangerine-500/20" : ""
     }`}>
       {/* Top Banner with Restaurant Branding */}
-      <div className="p-6 bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900 border-b border-neutral-800 flex items-start justify-between">
+      <div className="p-6 bg-slate-100 dark:bg-gradient-to-r dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-900 border-b border-slate-200 dark:border-neutral-800 flex items-start justify-between">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
             {reservation.restaurant.cuisine}

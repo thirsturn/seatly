@@ -50,23 +50,23 @@ export default function VenueCard({ venue }: VenueCardProps) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {/* Floating Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
           {/* Cuisine Pill */}
-          <span className="px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-white text-[11px] font-semibold tracking-wide">
+          <span className="px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-[11px] font-semibold tracking-wide shadow-sm">
             {venue.cuisine}
           </span>
 
           {/* Featured Badge */}
           {venue.isFeatured && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tangerine-500/20 backdrop-blur-md border border-tangerine-500/40 text-tangerine-300 text-[11px] font-bold">
-              <Sparkles className="w-3 h-3 text-tangerine-400" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-tangerine-500/30 backdrop-blur-md border border-tangerine-400/60 text-tangerine-300 text-[11px] font-bold shadow-sm">
+              <Sparkles className="w-3 h-3 text-tangerine-300" />
               Featured
             </span>
           )}
         </div>
 
         {/* Floating Bottom Location on image */}
-        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs text-neutral-300 font-medium">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1.5 text-xs text-white/95 font-semibold drop-shadow-md z-10">
           <MapPin className="w-3.5 h-3.5 text-blue-400" />
           <span>{venue.city}</span>
         </div>

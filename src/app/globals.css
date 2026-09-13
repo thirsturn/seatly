@@ -34,10 +34,275 @@
   --background: #000000;
   --foreground: #f4f4f5;
   --font-urbanist: "Urbanist", sans-serif;
+  color-scheme: dark;
+}
+
+html.dark {
+  --background: #000000;
+  --foreground: #f4f4f5;
+  color-scheme: dark;
+}
+
+html.light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  color-scheme: light;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ==========================================================================
+   LIGHT MODE SURFACE & TEXT TRANSFORMATIONS
+   High-contrast, elegant light theme styling while Dark Mode remains the default
+   ========================================================================== */
+
+html.light body {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Base surface overrides in Light Mode */
+html.light .bg-black {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-black\/80,
+html.light .bg-black\/85,
+html.light .bg-black\/90,
+html.light .bg-black\/95 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Neutral 950 surfaces (cards, panels, modals) */
+html.light .bg-neutral-950,
+html.light .bg-neutral-950\/95,
+html.light .bg-neutral-950\/90,
+html.light .bg-neutral-950\/85,
+html.light .bg-neutral-950\/80,
+html.light .bg-neutral-950\/70,
+html.light .bg-neutral-950\/60,
+html.light .bg-neutral-950\/50,
+html.light .bg-neutral-950\/40 {
+  background-color: #ffffff !important;
+}
+
+/* Neutral 900 surfaces (cards, list items, containers) */
+html.light .bg-neutral-900,
+html.light .bg-neutral-900\/95,
+html.light .bg-neutral-900\/90,
+html.light .bg-neutral-900\/80,
+html.light .bg-neutral-900\/70,
+html.light .bg-neutral-900\/60,
+html.light .bg-neutral-900\/50,
+html.light .bg-neutral-900\/40 {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-neutral-900\/30,
+html.light .bg-neutral-900\/20,
+html.light .bg-neutral-900\/10 {
+  background-color: #f8fafc !important;
+}
+
+/* Neutral 800/700 surfaces (chips, badge tags, subtle pills) */
+html.light .bg-neutral-800,
+html.light .bg-neutral-800\/90,
+html.light .bg-neutral-800\/80,
+html.light .bg-neutral-800\/70,
+html.light .bg-neutral-800\/60,
+html.light .bg-neutral-800\/50,
+html.light .bg-neutral-700\/60,
+html.light .bg-neutral-700\/50,
+html.light .bg-neutral-700\/40 {
+  background-color: #f1f5f9 !important;
+  color: #334155 !important;
+}
+
+/* Border overrides in Light Mode */
+html.light .border-neutral-800,
+html.light .border-neutral-800\/90,
+html.light .border-neutral-800\/80,
+html.light .border-neutral-800\/70,
+html.light .border-neutral-800\/60,
+html.light .border-neutral-800\/50,
+html.light .border-neutral-700,
+html.light .border-neutral-700\/60,
+html.light .border-neutral-700\/50,
+html.light .border-neutral-700\/40 {
+  border-color: #e2e8f0 !important;
+}
+
+/* Typography overrides in Light Mode */
+html.light .text-white:not([data-overlay-text]):not(button.bg-blue-600):not(button.bg-rose-600):not(button[class*="from-blue-"]):not(a.bg-blue-600):not(a[class*="from-blue-"]):not([class*="bg-black/"]):not(.keep-white),
+html.light .text-neutral-100:not([data-overlay-text]):not(button.bg-blue-600):not(button.bg-rose-600):not(button[class*="from-blue-"]):not(a.bg-blue-600):not(a[class*="from-blue-"]):not([class*="bg-black/"]):not(.keep-white) {
+  color: #0f172a !important;
+}
+
+html.light .text-neutral-200:not([data-overlay-text]) {
+  color: #1e293b !important;
+}
+
+html.light .text-neutral-300:not([data-overlay-text]) {
+  color: #334155 !important;
+}
+
+html.light .text-neutral-400:not([data-overlay-text]) {
+  color: #64748b !important;
+}
+
+html.light .text-neutral-500:not([data-overlay-text]) {
+  color: #64748b !important;
+}
+
+/* Ensure gradient text is always transparent and visible across both themes */
+html.light .text-transparent,
+html.light [class*="text-transparent"],
+html.light .bg-clip-text,
+html.light [class*="bg-clip-text"] {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* High-contrast accessible accent colors for Light Mode */
+html.light .text-blue-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #2563eb !important;
+}
+html.light .text-tangerine-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *),
+html.light .text-tangerine-300:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #ea580c !important;
+}
+html.light .text-emerald-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #059669 !important;
+}
+html.light .text-amber-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #d97706 !important;
+}
+html.light .text-rose-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #e11d48 !important;
+}
+html.light .text-sky-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #0284c7 !important;
+}
+html.light .text-purple-400:not([data-overlay-text]):not(.aspect-\[16\/10\] *) {
+  color: #7c3aed !important;
+}
+
+/* ==========================================================================
+   PROTECT PHOTO & IMAGE OVERLAYS
+   Pills and text on top of photography must retain dark frosted glass & white text
+   ========================================================================== */
+html.light .aspect-\[16\/10\] .text-white,
+html.light .aspect-\[16\/10\] .text-neutral-100,
+html.light .aspect-\[16\/10\] .text-neutral-200,
+html.light .aspect-\[16\/10\] .text-neutral-300,
+html.light .aspect-\[16\/10\] span.text-white,
+html.light [data-overlay-text] {
+  color: #ffffff !important;
+}
+
+html.light .aspect-\[16\/10\] .bg-black\/75,
+html.light .aspect-\[16\/10\] .bg-black\/70,
+html.light .aspect-\[16\/10\] .bg-black\/60,
+html.light .aspect-\[16\/10\] .bg-black\/50 {
+  background-color: rgba(0, 0, 0, 0.75) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+/* ==========================================================================
+   TABLE CARD & ACTION BUTTON REFINEMENTS FOR LIGHT MODE
+   ========================================================================== */
+/* Host floor table action buttons */
+html.light button.border-emerald-500\/30 {
+  background-color: #ecfdf5 !important;
+  color: #059669 !important;
+  border-color: #a7f3d0 !important;
+}
+html.light button.border-emerald-500\/30:hover {
+  background-color: #d1fae5 !important;
+}
+
+html.light button.border-blue-500\/30 {
+  background-color: #eff6ff !important;
+  color: #2563eb !important;
+  border-color: #bfdbfe !important;
+}
+html.light button.border-blue-500\/30:hover {
+  background-color: #dbeafe !important;
+}
+
+/* Solid colored buttons and links preserve white text */
+html.light button.bg-blue-600,
+html.light button[class*="bg-blue-600"],
+html.light button[class*="from-blue-"],
+html.light button.bg-rose-600,
+html.light button[class*="bg-rose-600"],
+html.light a.bg-blue-600,
+html.light a[class*="bg-blue-600"],
+html.light a[class*="from-blue-"],
+html.light .keep-white {
+  color: #ffffff !important;
+}
+
+/* Neutral gradient surfaces in light mode should be clean light panels */
+html.light .bg-gradient-to-r.from-neutral-900 {
+  background-image: none !important;
+  background-color: #f8fafc !important;
+}
+
+/* Hover state overrides in Light Mode */
+html.light .hover\:bg-neutral-900:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html.light .hover\:bg-neutral-800:hover,
+html.light .hover\:bg-neutral-800\/80:hover,
+html.light .hover\:bg-neutral-800\/90:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html.light .hover\:text-white:hover:not([data-overlay-text]):not([class*="from-"]):not([class*="bg-"]) {
+  color: #0f172a !important;
+}
+
+html.light .hover\:border-neutral-700:hover {
+  border-color: #94a3b8 !important;
+}
+
+/* Input elements in Light Mode */
+html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light textarea,
+html.light select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light input:focus,
+html.light textarea:focus,
+html.light select:focus {
+  border-color: #ff7a00 !important;
+  outline: none;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Soft elevation shadows in Light Mode */
+html.light .shadow-2xl,
+html.light .shadow-xl,
+html.light .shadow-black\/80,
+html.light .shadow-black\/40 {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.07), 0 8px 10px -6px rgba(0, 0, 0, 0.04) !important;
+}
+
+html.light .shadow-lg {
+  box-shadow: 0 4px 15px -1px rgba(0, 0, 0, 0.06), 0 2px 4px -2px rgba(0, 0, 0, 0.03) !important;
 }

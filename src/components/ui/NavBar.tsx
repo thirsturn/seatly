@@ -10,6 +10,7 @@ import {
     MapPin, 
     Compass 
 } from "lucide-react";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -28,7 +29,7 @@ export default function Navbar() {
         {/* Left: Brand Logo & City Badge */}
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-blue-400 via-sky-300 to-tangerine-500 bg-clip-text text-transparent">
+            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-blue-600 via-sky-600 to-tangerine-500 dark:from-blue-400 dark:via-sky-300 dark:to-tangerine-500 bg-clip-text text-transparent">
               Seatly
             </span>
           </Link>
@@ -66,8 +67,47 @@ export default function Navbar() {
           </Link>
         </nav>
 
-        {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden">
+        {/* Right: Role Switcher & Theme Toggle (Desktop) */}
+        <div className="hidden md:flex items-center gap-3">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-neutral-900/60 border border-neutral-800 text-xs">
+            <Link
+              href="/"
+              className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
+                pathname === "/" || pathname.startsWith("/venue")
+                  ? "bg-neutral-800 text-white shadow-sm"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              Diner
+            </Link>
+            <Link
+              href="/host/dashboard"
+              className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
+                pathname.startsWith("/host")
+                  ? "bg-tangerine-500/20 text-tangerine-400 shadow-sm"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              Host
+            </Link>
+            <Link
+              href="/admin"
+              className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
+                pathname.startsWith("/admin")
+                  ? "bg-emerald-500/20 text-emerald-400 shadow-sm"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              Admin
+            </Link>
+          </div>
+
+          <ThemeToggle />
+        </div>
+
+        {/* Mobile Action Controls: Theme Toggle & Hamburger */}
+        <div className="flex md:hidden items-center gap-2">
+          <ThemeToggle />
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800"
@@ -100,6 +140,15 @@ export default function Navbar() {
             </Link>
           </div>
 
+          {/* Theme switcher option */}
+          <div className="pt-2 border-t border-neutral-800/80">
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900/60 border border-neutral-800">
+              <span className="text-xs font-semibold text-neutral-300">Appearance</span>
+              <ThemeToggle showLabel={true} />
+            </div>
+          </div>
+
+          {/* Role Switcher */}
           <div className="pt-2 border-t border-neutral-800/80">
             <div className="text-[11px] uppercase tracking-wider text-neutral-500 font-semibold px-3 mb-2">
               Role Switcher
@@ -108,21 +157,33 @@ export default function Navbar() {
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-center py-2 rounded-lg text-xs font-medium bg-neutral-900 text-neutral-300 border border-neutral-800"
+                className={`text-center py-2 rounded-lg text-xs font-medium border ${
+                  pathname === "/" || pathname.startsWith("/venue")
+                    ? "bg-neutral-800 text-white border-neutral-700"
+                    : "bg-neutral-900 text-neutral-300 border border-neutral-800"
+                }`}
               >
                 Diner
               </Link>
               <Link
                 href="/host/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-center py-2 rounded-lg text-xs font-medium bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/30"
+                className={`text-center py-2 rounded-lg text-xs font-medium border ${
+                  pathname.startsWith("/host")
+                    ? "bg-tangerine-500/20 text-tangerine-400 border-tangerine-500/40"
+                    : "bg-neutral-900 text-neutral-300 border border-neutral-800"
+                }`}
               >
                 Host
               </Link>
               <Link
                 href="/admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="text-center py-2 rounded-lg text-xs font-medium bg-neutral-900 text-neutral-300 border border-neutral-800"
+                className={`text-center py-2 rounded-lg text-xs font-medium border ${
+                  pathname.startsWith("/admin")
+                    ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
+                    : "bg-neutral-900 text-neutral-300 border border-neutral-800"
+                }`}
               >
                 Admin
               </Link>

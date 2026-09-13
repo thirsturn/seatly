@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Urbanist } from "next/font/google";
 import "./globals.css";
 import MobileBottomNav from "@/components/ui/MobileBottomNav";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -34,11 +35,30 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${urbanist.variable} font-sans h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${urbanist.variable} font-sans h-full antialiased dark`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              try {
+                var storedTheme = localStorage.getItem('seatly-theme');
+                var theme = storedTheme === 'light' ? 'light' : 'dark';
+                document.documentElement.classList.add(theme);
+                if (theme === 'light') {
+                  document.documentElement.classList.remove('dark');
+                  document.documentElement.setAttribute('data-theme', 'light');
+                } else {
+                  document.documentElement.classList.remove('light');
+                  document.documentElement.setAttribute('data-theme', 'dark');
+                }
+              } catch (e) {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-theme', 'dark');
+              }
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
                   navigator.serviceWorker.register('/sw.js').catch(function(err) {
@@ -51,8 +71,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white pb-20 md:pb-0">
-        {children}
-        <MobileBottomNav />
+        <ThemeProvider>
+          {children}
+          <MobileBottomNav />
+        </ThemeProvider>
       </body>
     </html>
   );

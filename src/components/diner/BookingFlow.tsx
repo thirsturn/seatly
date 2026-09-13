@@ -216,8 +216,8 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
                 }}
                 className={`p-4 rounded-2xl text-left border transition-all ${
                   isSelected
-                    ? "bg-blue-600/10 border-blue-500 text-white shadow-lg shadow-blue-500/10"
-                    : "bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700"
+                    ? "bg-blue-600/10 border-blue-500 text-neutral-900 dark:text-white shadow-lg shadow-blue-500/10"
+                    : "bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:border-neutral-700"
                 }`}
               >
                 <div className="font-bold text-sm text-white flex items-center justify-between">

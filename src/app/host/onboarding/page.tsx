@@ -1,6 +1,6 @@
 import NavBar from "@/components/ui/NavBar";
 import VenueOnboardingWizard from "@/components/host/VenueOnboardingWizard";
-import { Store, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 export default function HostOnboardingPage() {
   return (

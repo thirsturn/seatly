@@ -82,7 +82,7 @@ export default async function HomePage({ searchParams }: PageProps) {
 
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-3xl mx-auto leading-tight">
             Reserve your favorite table zone in{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-tangerine-500 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-blue-600 via-sky-600 to-tangerine-500 dark:from-blue-400 dark:via-sky-300 dark:to-tangerine-500 bg-clip-text text-transparent">
               seconds
             </span>
           </h1>
