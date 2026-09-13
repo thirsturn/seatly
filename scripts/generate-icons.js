@@ -1,33 +1,64 @@
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp');
 
-// 192x192 and 512x512 SVG icons
-const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+// 512x512 SVG Icon with dark squircle and Seatly S gradient
+const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f97316"/>
-      <stop offset="100%" stop-color="#ea580c"/>
+    <linearGradient id="seatly-s-grad" x1="96" y1="64" x2="416" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A59"/>
+      <stop offset="50%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#6366F1"/>
     </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#000" flood-opacity="0.5"/>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
-  <!-- Plate / Table circle -->
-  <circle cx="256" cy="256" r="140" fill="#ffffff" opacity="0.95"/>
-  <circle cx="256" cy="256" r="110" fill="none" stroke="#f97316" stroke-width="8" stroke-dasharray="16 8"/>
-  <!-- Fork & Knife -->
-  <path d="M210 190 v80 M195 190 v40 c0 15 30 15 30 0 v-40" stroke="#f97316" stroke-width="12" stroke-linecap="round" fill="none"/>
-  <path d="M290 190 v120 M290 190 c20 0 25 35 0 50" stroke="#f97316" stroke-width="12" stroke-linecap="round" fill="none"/>
+  
+  <!-- Background Squircle -->
+  <rect width="512" height="512" rx="128" fill="#111115"/>
+  <rect x="4" y="4" width="504" height="504" rx="124" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>
+
+  <!-- Centered S Mark (Scaled from 32x32 to 320x320) -->
+  <g transform="translate(96, 96) scale(10)" filter="url(#shadow)">
+    <path
+      d="M22 9C22 6.23858 19.7614 4 17 4H12C8.68629 4 6 6.68629 6 10C6 13.3137 8.68629 16 12 16H20C23.3137 16 26 18.6863 26 22C26 25.3137 23.3137 28 20 28H15C12.2386 28 10 25.7614 10 23"
+      stroke="url(#seatly-s-grad)"
+      stroke-width="4.8"
+      stroke-linecap="round"
+      fill="none"
+    />
+  </g>
 </svg>`;
 
-const iconDir = path.join(__dirname, '..', 'public', 'icons');
-fs.mkdirSync(iconDir, { recursive: true });
-fs.writeFileSync(path.join(iconDir, 'icon.svg'), svgContent);
+async function run() {
+  const iconDir = path.join(__dirname, '..', 'public', 'icons');
+  fs.mkdirSync(iconDir, { recursive: true });
 
-// Also write a minimal valid 1x1 transparent PNG fallback if PNG requested
-// Minimal valid 1x1 RGBA PNG
-const minimalPng = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
-  'base64'
-);
-fs.writeFileSync(path.join(iconDir, 'icon-192.png'), minimalPng);
-fs.writeFileSync(path.join(iconDir, 'icon-512.png'), minimalPng);
-console.log('✅ Generated PWA icons in public/icons');
+  const svgBuffer = Buffer.from(svgIcon);
+
+  // 1. Write SVG icon
+  fs.writeFileSync(path.join(iconDir, 'icon.svg'), svgBuffer);
+
+  // 2. Generate real 512x512 PNG
+  await sharp(svgBuffer)
+    .resize(512, 512)
+    .png()
+    .toFile(path.join(iconDir, 'icon-512.png'));
+
+  // 3. Generate real 192x192 PNG
+  await sharp(svgBuffer)
+    .resize(192, 192)
+    .png()
+    .toFile(path.join(iconDir, 'icon-192.png'));
+
+  // 4. Generate apple-touch-icon
+  await sharp(svgBuffer)
+    .resize(180, 180)
+    .png()
+    .toFile(path.join(iconDir, 'apple-touch-icon.png'));
+
+  console.log('✅ Successfully generated high-resolution 192x192 and 512x512 PWA PNG icons!');
+}
+
+run().catch(console.error);

@@ -23,12 +23,18 @@ export const metadata: Metadata = {
   description:
     "Mobile-first restaurant & cafe table booking platform with instant scannable QR passes and live floor management.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Seatly",
+  },
   icons: {
     icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico" },
     ],
-    apple: "/icon.svg",
+    apple: "/icons/apple-touch-icon.png",
   },
 };
 

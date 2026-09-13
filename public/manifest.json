@@ -1,12 +1,14 @@
 {
   "name": "Seatly — Restaurant & Cafe Table Booking",
   "short_name": "Seatly",
-  "description": "Discover, reserve, and manage dining tables seamlessly. Airbnb-style restaurant reservations.",
+  "description": "Discover, reserve, and manage dining tables seamlessly.",
   "start_url": "/",
+  "id": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#000000",
-  "theme_color": "#ff7a00",
-  "orientation": "portrait",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
   "categories": ["food", "lifestyle", "productivity"],
   "icons": [
     {
