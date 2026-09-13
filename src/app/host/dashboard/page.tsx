@@ -4,6 +4,8 @@ import LiveFloorMatrix, { TableWithStatus } from "@/components/host/liveFloorMat
 import Link from "next/link";
 import { Store, QrCode } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function HostDashboardPage() {
   // Query the default demo host restaurant with zones and tables
   const restaurant = await prisma.restaurant.findFirst({

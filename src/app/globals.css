@@ -315,3 +315,73 @@ html.light .shadow-lg {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ==========================================================================
+   SEATLY BRAND LOADING SCREEN ANIMATIONS
+   ========================================================================== */
+@keyframes seatly-dash {
+  0% {
+    stroke-dashoffset: 120;
+    opacity: 0.2;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -120;
+    opacity: 0.2;
+  }
+}
+
+@keyframes seatly-glow-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes seatly-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes seatly-letter-wave {
+  0%, 100% {
+    transform: translateY(0);
+    filter: brightness(1);
+  }
+  50% {
+    transform: translateY(-2px);
+    filter: brightness(1.25);
+  }
+}
+
+.animate-seatly-dash {
+  stroke-dasharray: 120;
+  animation: seatly-dash 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-seatly-glow {
+  animation: seatly-glow-pulse 3s ease-in-out infinite;
+}
+
+.animate-seatly-bar {
+  animation: seatly-bar-slide 1.8s ease-in-out infinite;
+}
+
+.animate-seatly-wave {
+  animation: seatly-letter-wave 2s ease-in-out infinite;
+}
+

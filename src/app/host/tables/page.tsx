@@ -4,6 +4,8 @@ import TableZoneBuilder, { ZoneWithTables } from "@/components/host/TableZoneBui
 import Link from "next/link";
 import { Store, Layers, SlidersHorizontal, LayoutGrid } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function HostTablesPage() {
   // Query default host restaurant with zones and tables
   const restaurant = await prisma.restaurant.findFirst({

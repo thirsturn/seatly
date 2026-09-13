@@ -10,6 +10,8 @@ import {
   CheckCircle2 
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminDashboardPage() {
   // 1. Fetch All Marketplace Analytics in Parallel
   const [
