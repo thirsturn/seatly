@@ -30,7 +30,28 @@ export default function Navbar() {
         
         {/* Left: Brand Logo & City Badge */}
         <div className="flex items-center gap-4 sm:gap-6">
-          <Link href="/" className="flex items-center gap-2.5 group">
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-lg bg-neutral-900/80 border border-neutral-800/80 flex items-center justify-center p-1 group-hover:border-neutral-700 transition-all">
+              <svg 
+                className="w-5 h-5 transition-transform duration-200 group-hover:scale-105" 
+                viewBox="0 0 32 32" 
+                fill="none" 
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <defs>
+                  <linearGradient id="seatly-navbar-s" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FF6B35" />
+                    <stop offset="100%" stopColor="#2563EB" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M22 9C22 6.23858 19.7614 4 17 4H12C8.68629 4 6 6.68629 6 10C6 13.3137 8.68629 16 12 16H20C23.3137 16 26 18.6863 26 22C26 25.3137 23.3137 28 20 28H15C12.2386 28 10 25.7614 10 23"
+                  stroke="url(#seatly-navbar-s)"
+                  strokeWidth="4.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
             <span className="text-xl font-black tracking-tight bg-gradient-to-r from-blue-600 via-sky-600 to-tangerine-500 dark:from-blue-400 dark:via-sky-300 dark:to-tangerine-500 bg-clip-text text-transparent">
               Seatly
             </span>

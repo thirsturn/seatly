@@ -24,8 +24,11 @@ export const metadata: Metadata = {
     "Mobile-first restaurant & cafe table booking platform with instant scannable QR passes and live floor management.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/favicon.ico",
-    apple: "/icons/icon-192.png",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico" },
+    ],
+    apple: "/icon.svg",
   },
 };
 

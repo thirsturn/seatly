@@ -1,15 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f97316"/>
-      <stop offset="100%" stop-color="#ea580c"/>
+    <linearGradient id="seatly-s-gradient" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B35"/>
+      <stop offset="100%" stop-color="#2563EB"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
-  <!-- Plate / Table circle -->
-  <circle cx="256" cy="256" r="140" fill="#ffffff" opacity="0.95"/>
-  <circle cx="256" cy="256" r="110" fill="none" stroke="#f97316" stroke-width="8" stroke-dasharray="16 8"/>
-  <!-- Fork & Knife -->
-  <path d="M210 190 v80 M195 190 v40 c0 15 30 15 30 0 v-40" stroke="#f97316" stroke-width="12" stroke-linecap="round" fill="none"/>
-  <path d="M290 190 v120 M290 190 c20 0 25 35 0 50" stroke="#f97316" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <path
+    d="M22 9C22 6.23858 19.7614 4 17 4H12C8.68629 4 6 6.68629 6 10C6 13.3137 8.68629 16 12 16H20C23.3137 16 26 18.6863 26 22C26 25.3137 23.3137 28 20 28H15C12.2386 28 10 25.7614 10 23"
+    stroke="url(#seatly-s-gradient)"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
 </svg>
