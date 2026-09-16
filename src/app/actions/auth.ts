@@ -12,7 +12,8 @@ import {
 import { revalidatePath } from "next/cache";
 
 export interface LoginInput {
-  email: string;
+  email?: string;
+  emailOrPhone?: string;
   password: string;
 }
 
@@ -31,24 +32,45 @@ function getRoleRedirect(role: string): string {
   return "/";
 }
 
-// 1. Login User Action
+// 1. Login User Action (Email or Mobile Number)
 export async function loginUser(input: LoginInput) {
   try {
-    const email = input.email ? input.email.trim().toLowerCase() : "";
+    const rawIdentifier = (input.emailOrPhone || input.email || "").trim();
     const password = input.password ? input.password.trim() : "";
 
-    if (!email || !password) {
-      return { success: false, error: "Please enter both email and password." };
+    if (!rawIdentifier || !password) {
+      return { success: false, error: "Please enter your email or mobile number, and password." };
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const isEmail = rawIdentifier.includes("@");
+    let user = null;
+
+    if (isEmail) {
+      user = await prisma.user.findUnique({
+        where: { email: rawIdentifier.toLowerCase() },
+      });
+    } else {
+      const cleanDigits = rawIdentifier.replace(/\D/g, "");
+      if (cleanDigits.length < 7 || cleanDigits.length > 15) {
+        return { success: false, error: "Please enter a valid mobile number with 7 to 15 digits." };
+      }
+      user = await prisma.user.findFirst({
+        where: {
+          OR: [
+            { phone: rawIdentifier },
+            { phone: rawIdentifier.replace(/[^\d+]/g, "") },
+            { phone: { contains: cleanDigits } },
+          ],
+        },
+      });
+    }
 
     if (!user || !user.passwordHash) {
       return {
         success: false,
-        error: "Invalid email or password. Please try again.",
+        error: isEmail
+          ? "Invalid email or password. Please try again."
+          : "Invalid mobile number or password. Please try again.",
       };
     }
 
@@ -114,6 +136,16 @@ export async function registerUser(input: RegisterInput) {
 
     if (input.confirmPassword !== undefined && password !== input.confirmPassword.trim()) {
       return { success: false, error: "Passwords do not match. Please re-enter." };
+    }
+
+    if (phone) {
+      const phoneDigits = phone.replace(/\D/g, "");
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+        return { success: false, error: "Mobile number must be between 7 and 15 digits." };
+      }
+      if (!/^\+?[0-9\s().-]{7,25}$/.test(phone)) {
+        return { success: false, error: "Invalid mobile number format. Only digits and phone symbols (+, -, ()) are allowed." };
+      }
     }
 
     // Check if email already registered

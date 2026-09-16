@@ -130,39 +130,6 @@ export default function Navbar() {
           {/* Right: Auth User / Sign In & Theme Toggle (Desktop) */}
           <div className="hidden md:flex items-center gap-3">
             
-            {/* Quick Context Switcher */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-neutral-900/60 border border-neutral-800 text-xs">
-              <Link
-                href="/"
-                className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
-                  pathname === "/" || pathname.startsWith("/venue")
-                    ? "bg-neutral-800 text-white shadow-sm"
-                    : "text-neutral-400 hover:text-white"
-                }`}
-              >
-                Diner
-              </Link>
-              <Link
-                href="/host/dashboard"
-                className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
-                  pathname.startsWith("/host")
-                    ? "bg-tangerine-500/20 text-tangerine-400 shadow-sm"
-                    : "text-neutral-400 hover:text-white"
-                }`}
-              >
-                Host
-              </Link>
-              <Link
-                href="/admin"
-                className={`px-2.5 py-1 rounded-lg transition-colors font-medium ${
-                  pathname.startsWith("/admin")
-                    ? "bg-emerald-500/20 text-emerald-400 shadow-sm"
-                    : "text-neutral-400 hover:text-white"
-                }`}
-              >
-                Admin
-              </Link>
-            </div>
 
             <ThemeToggle />
 
