@@ -250,12 +250,15 @@ export async function requestPasswordReset(email: string) {
       },
     });
     const resetLink = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/reset-password?token=${rawToken}`;
-    // Send email (or log link in development)
-    if (process.env.NODE_ENV === "development" && !process.env.RESEND_API_KEY) {
-      console.log("Password Reset Link (Dev):", resetLink);
-    } else {
+    
+    // Always log in development for easy testing
+    if (process.env.NODE_ENV === "development") {
+      console.log("\n🔑 [PASSWORD RESET LINK]:", resetLink, "\n");
+    }
+
+    if (process.env.RESEND_API_KEY) {
       await resend.emails.send({
-        from: "Seatly <auth@yourdomain.com>",
+        from: process.env.RESEND_FROM_EMAIL || "Seatly <onboarding@resend.dev>",
         to: cleanEmail,
         subject: "Reset your Seatly password",
         html: `<p>Click <a href="${resetLink}">here</a> to reset your password. This link expires in 30 minutes.</p>`,
