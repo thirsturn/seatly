@@ -1,8 +1,7 @@
-// pulls everything together on page
-
 import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import BookingFlow from "@/components/diner/BookingFlow";
+import { getSession } from "@/lib/auth";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +15,8 @@ interface VenuePageProps {
 
 export default async function VenueDetailPage({ params }: VenuePageProps) {
   const { slug } = await params;
+  const session = await getSession();
+  const currentUser = session ? { id: session.id, name: session.name, email: session.email } : null;
 
   // Query venue with zones and tables from Prisma
   const venue = await prisma.restaurant.findUnique({
@@ -138,8 +139,10 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
           <div className="lg:col-span-5 sticky top-24">
             <BookingFlow
               restaurantId={venue.id}
+              restaurantSlug={venue.slug}
               zones={venue.zones}
               slotDurationMinutes={venue.slotDurationMinutes}
+              currentUser={currentUser}
             />
           </div>
 
