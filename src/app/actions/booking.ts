@@ -91,11 +91,23 @@ export async function createReservation(input: BookingInput) {
     // 4. Generate cryptographically secure QR token
     const qrCodeToken = `SEAT-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
 
+    // Enforce authentication: user must have an account to create a reservation
+    const { getSession } = await import("@/lib/auth");
+    const session = await getSession();
+
+    if (!session) {
+      return {
+        success: false,
+        error: "You must be signed in to create a reservation. Please sign in or create an account to proceed.",
+      };
+    }
+
     // 5. Create reservation record
     const reservation = await prisma.reservation.create({
       data: {
         restaurantId,
         tableId,
+        guestId: session.id,
         startTime,
         endTime,
         guestCount,

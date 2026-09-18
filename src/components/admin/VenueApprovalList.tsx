@@ -3,12 +3,15 @@
 import { useState, useTransition } from "react";
 import { updateVenueStatus, toggleVenueFeatured } from "@/app/actions/admin-operations";
 import Image from "next/image";
+import Link from "next/link";
 import { 
   CheckCircle2, 
   XCircle, 
   Sparkles, 
   MapPin, 
-  Layers
+  Layers,
+  Search,
+  ExternalLink
 } from "lucide-react";
 
 export interface AdminVenue {
@@ -39,11 +42,22 @@ interface VenueApprovalListProps {
 export default function VenueApprovalList({ initialVenues }: VenueApprovalListProps) {
   const [venues, setVenues] = useState<AdminVenue[]>(initialVenues);
   const [filter, setFilter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  const filteredVenues = filter === "ALL"
-    ? venues
-    : venues.filter((v) => v.status === filter);
+  const filteredVenues = venues.filter((v) => {
+    const matchesFilter = filter === "ALL" || v.status === filter;
+    if (!matchesFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
+    return (
+      v.name.toLowerCase().includes(q) ||
+      v.city.toLowerCase().includes(q) ||
+      v.cuisine.toLowerCase().includes(q) ||
+      v.owner.name.toLowerCase().includes(q) ||
+      v.owner.email.toLowerCase().includes(q)
+    );
+  });
 
   // Status update handler
   const handleStatusChange = (
@@ -74,27 +88,42 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
 
   return (
     <div className="space-y-6">
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {[
-          { id: "ALL", label: `All Venues (${venues.length})` },
-          { id: "PENDING_APPROVAL", label: `Pending Approval (${venues.filter((v) => v.status === "PENDING_APPROVAL").length})` },
-          { id: "APPROVED", label: `Approved (${venues.filter((v) => v.status === "APPROVED").length})` },
-          { id: "REJECTED", label: `Rejected (${venues.filter((v) => v.status === "REJECTED").length})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap flex-shrink-0 ${
-              filter === tab.id
-                ? "bg-tangerine-500 text-black border-tangerine-400 shadow-sm"
-                : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Search & Filter Controls */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Search Input */}
+        <div className="relative w-full md:max-w-md">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by venue name, city, cuisine, or owner..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500 placeholder-neutral-500"
+          />
+        </div>
+
+        {/* Filter Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {[
+            { id: "ALL", label: `All (${venues.length})` },
+            { id: "PENDING_APPROVAL", label: `Pending (${venues.filter((v) => v.status === "PENDING_APPROVAL").length})` },
+            { id: "APPROVED", label: `Approved (${venues.filter((v) => v.status === "APPROVED").length})` },
+            { id: "REJECTED", label: `Rejected (${venues.filter((v) => v.status === "REJECTED").length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap flex-shrink-0 ${
+                filter === tab.id
+                  ? "bg-tangerine-500 text-black border-tangerine-400 shadow-sm"
+                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Venues Moderation Cards Grid */}
@@ -173,6 +202,16 @@ export default function VenueApprovalList({ initialVenues }: VenueApprovalListPr
 
               {/* Right: Moderation Action Buttons */}
               <div className="flex items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800 flex-wrap">
+                {/* View Floorboard Button */}
+                <Link
+                  href={`/host/dashboard?restaurantId=${venue.id}`}
+                  className="px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-neutral-700 text-neutral-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-all"
+                  title="Open live floorboard for this restaurant"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Floorboard</span>
+                </Link>
+
                 {/* Toggle Featured Button */}
                 <button
                   type="button"

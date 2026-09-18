@@ -11,6 +11,7 @@ model User {
   id           String        @id @default(cuid())
   email        String        @unique
   name         String
+  passwordHash String?
   role         String        @default("GUEST") // GUEST | HOST | ADMIN
   phone        String?
   avatarUrl    String?
@@ -22,6 +23,17 @@ model User {
   reservations Reservation[]
 
   @@map("users")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("password_reset_tokens")
 }
 
 model Restaurant {

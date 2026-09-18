@@ -5,6 +5,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createReservation } from "@/app/actions/booking";
+import { getCurrentUser } from "@/app/actions/auth";
+import AuthModal from "@/components/auth/AuthModal";
 import { 
   Users, 
   Clock, 
@@ -12,7 +14,8 @@ import {
   CheckCircle2, 
   Utensils, 
   AlertCircle, 
-  ChevronRight 
+  ChevronRight,
+  Lock 
 } from "lucide-react";
 
 interface TableItem {
@@ -31,13 +34,62 @@ interface TableZone {
 
 interface BookingFlowProps {
   restaurantId: string;
+  restaurantSlug?: string;
   zones: TableZone[];
   slotDurationMinutes: number;
+  openingHours?: string;
+  currentUser?: {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+  } | null;
 }
 
-export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }: BookingFlowProps) {
+export default function BookingFlow({
+  restaurantId,
+  restaurantSlug,
+  zones,
+  slotDurationMinutes,
+  openingHours,
+  currentUser,
+}: BookingFlowProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [user, setUser] = useState(currentUser || null);
+
+  // Generate real dynamic time slots based on database openingHours & slotDurationMinutes
+  const timeSlots = (() => {
+    try {
+      if (openingHours) {
+        const parsed = JSON.parse(openingHours);
+        const shift = Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null;
+        if (shift && shift.open && shift.close) {
+          const [openH, openM] = shift.open.split(":").map(Number);
+          const [closeH, closeM] = shift.close.split(":").map(Number);
+          const slots: string[] = [];
+          let current = openH * 60 + (openM || 0);
+          const end = closeH * 60 + (closeM || 0);
+          const step = 30; // 30-min intervals
+
+          while (current + (slotDurationMinutes || 60) <= end) {
+            const h = Math.floor(current / 60);
+            const m = current % 60;
+            slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+            current += step;
+          }
+          if (slots.length > 0) return slots;
+        }
+      }
+    } catch {
+      // fallback
+    }
+    return [
+      "12:00", "12:30", "13:00", "13:30",
+      "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"
+    ];
+  })();
 
   // Selection states
   const [selectedZoneId, setSelectedZoneId] = useState<string>(zones[0]?.id || "");
@@ -45,12 +97,12 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
-  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("19:00");
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>(timeSlots[0] || "19:00");
   const [selectedTableId, setSelectedTableId] = useState<string>("");
 
   // Contact form states
-  const [guestName, setGuestName] = useState("");
-  const [guestPhone, setGuestPhone] = useState("");
+  const [guestName, setGuestName] = useState(currentUser?.name || "");
+  const [guestPhone, setGuestPhone] = useState(currentUser?.phone || "");
   const [specialRequests, setSpecialRequests] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -65,12 +117,6 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
   const availableTables = activeZone?.tables.filter(
     (t) => t.maxGuests >= guestCount && t.minGuests <= guestCount
   ) || [];
-
-  // Default timeslot options
-  const sampleTimeSlots = [
-    "12:00", "12:30", "13:00", "13:30",
-    "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"
-  ];
 
   // Validation functions
   const validateName = (val: string): string | null => {
@@ -128,6 +174,12 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    // Prompt sign in if user is not authenticated
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
 
     setNameTouched(true);
     setPhoneTouched(true);
@@ -287,7 +339,7 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
           4. Available Time Slots
         </label>
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-          {sampleTimeSlots.map((slot) => {
+          {timeSlots.map((slot) => {
             const isSelected = selectedTimeSlot === slot;
             return (
               <button
@@ -411,13 +463,29 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
           />
         </div>
 
+        {!user && (
+          <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs flex items-center gap-2.5">
+            <Lock className="w-4 h-4 flex-shrink-0 text-blue-400" />
+            <span>You can explore and pick tables freely, but an account is required to generate your official table pass.</span>
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={isPending}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-sm font-extrabold flex items-center justify-center gap-2 shadow-xl shadow-tangerine-500/20 hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50"
+          className={`w-full py-3.5 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 ${
+            !user
+              ? "bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white shadow-blue-500/20"
+              : "bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black shadow-tangerine-500/20"
+          }`}
         >
           {isPending ? (
             <span>Securing Your Table...</span>
+          ) : !user ? (
+            <>
+              <Lock className="w-4 h-4" />
+              <span>Sign In to Complete Reservation</span>
+            </>
           ) : (
             <>
               <span>Confirm Instant Reservation</span>
@@ -426,6 +494,23 @@ export default function BookingFlow({ restaurantId, zones, slotDurationMinutes }
           )}
         </button>
       </form>
+
+      {/* Auth Dialog for Unauthenticated Diners */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        defaultTab="signin"
+        redirectUrl={restaurantSlug ? `/venue/${restaurantSlug}` : undefined}
+        onSuccess={async () => {
+          setAuthModalOpen(false);
+          const activeUser = await getCurrentUser();
+          if (activeUser) {
+            setUser(activeUser);
+            setGuestName((prev) => prev || activeUser.name);
+          }
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

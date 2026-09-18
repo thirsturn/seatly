@@ -1,14 +1,32 @@
 import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import TableZoneBuilder, { ZoneWithTables } from "@/components/host/TableZoneBuilder";
+import { getSession } from "@/lib/auth";
 import Link from "next/link";
 import { Store, Layers, SlidersHorizontal, LayoutGrid } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function HostTablesPage() {
-  // Query default host restaurant with zones and tables
-  const restaurant = await prisma.restaurant.findFirst({
+interface HostTablesPageProps {
+  searchParams: Promise<{
+    restaurantId?: string;
+  }>;
+}
+
+export default async function HostTablesPage({ searchParams }: HostTablesPageProps) {
+  const { restaurantId } = (await searchParams) || {};
+  const session = await getSession();
+
+  let whereClause = {};
+  if (restaurantId) {
+    whereClause = { id: restaurantId };
+  } else if (session?.role === "HOST") {
+    whereClause = { ownerId: session.id };
+  }
+
+  // Query host restaurant with zones and tables from database
+  let restaurant = await prisma.restaurant.findFirst({
+    where: whereClause,
     include: {
       zones: {
         include: {
@@ -24,6 +42,25 @@ export default async function HostTablesPage() {
       },
     },
   });
+
+  if (!restaurant) {
+    restaurant = await prisma.restaurant.findFirst({
+      include: {
+        zones: {
+          include: {
+            tables: {
+              orderBy: {
+                label: "asc",
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
+        },
+      },
+    });
+  }
 
   if (!restaurant) {
     return (
