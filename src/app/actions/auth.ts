@@ -112,9 +112,22 @@ export async function loginUser(input: LoginInput) {
     };
   } catch (err: unknown) {
     console.error("Login action error:", err);
-    const message = err instanceof Error ? err.message : "Authentication failed.";
-    return { success: false, error: message };
+    return { success: false, error: formatAuthError(err, "Authentication failed.") };
   }
+}
+
+function formatAuthError(err: unknown, defaultMsg: string): string {
+  if (err && typeof err === "object") {
+    const errorObj = err as { message?: string; code?: string };
+    if (
+      errorObj.code === "P1001" ||
+      (errorObj.message && errorObj.message.includes("Can't reach database server"))
+    ) {
+      return "Cloud database is currently waking up. Please wait a few seconds and try again.";
+    }
+    if (errorObj.message) return errorObj.message;
+  }
+  return defaultMsg;
 }
 
 // 2. Register User Action (Diner or Host)
@@ -196,8 +209,7 @@ export async function registerUser(input: RegisterInput) {
     };
   } catch (err: unknown) {
     console.error("Register action error:", err);
-    const message = err instanceof Error ? err.message : "Registration failed.";
-    return { success: false, error: message };
+    return { success: false, error: formatAuthError(err, "Registration failed.") };
   }
 }
 

@@ -50,16 +50,25 @@ export default async function HomePage({ searchParams }: PageProps) {
   };
 
   // 2. Fetch approved venues with seating zones included
-  const venues = await prisma.restaurant.findMany({
-    where: whereClause,
-    include: {
-      zones: true,
-    },
-    orderBy: [
-      { isFeatured: "desc" },
-      { createdAt: "desc" },
-    ],
-  });
+  type VenueWithZones = Prisma.RestaurantGetPayload<{
+    include: { zones: true };
+  }>;
+  let venues: VenueWithZones[] = [];
+
+  try {
+    venues = await prisma.restaurant.findMany({
+      where: whereClause,
+      include: {
+        zones: true,
+      },
+      orderBy: [
+        { isFeatured: "desc" },
+        { createdAt: "desc" },
+      ],
+    });
+  } catch (error) {
+    console.error("Database fetch error on HomePage:", error);
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white">
