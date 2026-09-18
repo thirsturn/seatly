@@ -14,7 +14,7 @@ export default async function LoginPage({
       <main className="flex-1 flex items-center justify-center p-4">
         <AuthModal
           defaultTab="signin"
-          redirectUrl={redirect || "/"}
+          redirectUrl={redirect}
         />
         {error === "host_only" && (
           <div className="sr-only">Host account required to access this area.</div>
