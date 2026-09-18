@@ -10,6 +10,11 @@ import {
   SessionPayload,
 } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import crypto from "crypto";
+import { Resend } from "resend";
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
 
 export interface LoginInput {
   email?: string;
@@ -211,4 +216,87 @@ export async function logoutUser() {
 // 4. Retrieve Current User
 export async function getCurrentUser(): Promise<SessionPayload | null> {
   return await getSession();
+}
+
+
+
+
+// reset password feature
+// Helper to hash tokens with SHA-256 before saving to DB
+function hashToken(token: string) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+// 1. Request Password Reset Link
+export async function requestPasswordReset(email: string) {
+  try {
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    // Important: Always return success even if user not found to prevent account enumeration
+    if (!user) {
+      return { success: true, message: "If this email is registered, a reset link has been sent." };
+    }
+    // Generate secure random raw token
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 30); // 30 minutes expiry
+    // Delete any existing tokens for this email
+    await prisma.passwordResetToken.deleteMany({ where: { email: cleanEmail } });
+    // Store hashed token
+    await prisma.passwordResetToken.create({
+      data: {
+        email: cleanEmail,
+        tokenHash,
+        expiresAt,
+      },
+    });
+    const resetLink = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/reset-password?token=${rawToken}`;
+    
+    // Always log in development for easy testing
+    if (process.env.NODE_ENV === "development") {
+      console.log("\n🔑 [PASSWORD RESET LINK]:", resetLink, "\n");
+    }
+
+    if (process.env.RESEND_API_KEY) {
+      await resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || "Seatly <onboarding@resend.dev>",
+        to: cleanEmail,
+        subject: "Reset your Seatly password",
+        html: `<p>Click <a href="${resetLink}">here</a> to reset your password. This link expires in 30 minutes.</p>`,
+      });
+    }
+    return { success: true, message: "If this email is registered, a reset link has been sent." };
+  } catch (err) {
+    console.error("requestPasswordReset error:", err);
+    return { success: false, error: "Unable to process request right now." };
+  }
+}
+// 2. Complete Password Reset
+export async function resetPassword(rawToken: string, newPassword: string) {
+  try {
+    if (!rawToken || !newPassword || newPassword.length < 6) {
+      return { success: false, error: "Password must be at least 6 characters." };
+    }
+    const tokenHash = hashToken(rawToken);
+    const record = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    });
+    if (!record || record.expiresAt < new Date()) {
+      return { success: false, error: "Invalid or expired reset token. Please request a new one." };
+    }
+    const newPasswordHash = await hashPassword(newPassword);
+    // Update user password and delete the token
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { email: record.email },
+        data: { passwordHash: newPasswordHash },
+      }),
+      prisma.passwordResetToken.delete({
+        where: { id: record.id },
+      }),
+    ]);
+    return { success: true, message: "Password updated successfully! You can now sign in." };
+  } catch (err) {
+    console.error("resetPassword error:", err);
+    return { success: false, error: "Failed to reset password." };
+  }
 }
