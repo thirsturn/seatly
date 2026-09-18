@@ -37,6 +37,7 @@ interface BookingFlowProps {
   restaurantSlug?: string;
   zones: TableZone[];
   slotDurationMinutes: number;
+  openingHours?: string;
   currentUser?: {
     id: string;
     name: string;
@@ -50,6 +51,7 @@ export default function BookingFlow({
   restaurantSlug,
   zones,
   slotDurationMinutes,
+  openingHours,
   currentUser,
 }: BookingFlowProps) {
   const router = useRouter();
@@ -57,13 +59,45 @@ export default function BookingFlow({
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [user, setUser] = useState(currentUser || null);
 
+  // Generate real dynamic time slots based on database openingHours & slotDurationMinutes
+  const timeSlots = (() => {
+    try {
+      if (openingHours) {
+        const parsed = JSON.parse(openingHours);
+        const shift = Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : null;
+        if (shift && shift.open && shift.close) {
+          const [openH, openM] = shift.open.split(":").map(Number);
+          const [closeH, closeM] = shift.close.split(":").map(Number);
+          const slots: string[] = [];
+          let current = openH * 60 + (openM || 0);
+          const end = closeH * 60 + (closeM || 0);
+          const step = 30; // 30-min intervals
+
+          while (current + (slotDurationMinutes || 60) <= end) {
+            const h = Math.floor(current / 60);
+            const m = current % 60;
+            slots.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+            current += step;
+          }
+          if (slots.length > 0) return slots;
+        }
+      }
+    } catch {
+      // fallback
+    }
+    return [
+      "12:00", "12:30", "13:00", "13:30",
+      "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"
+    ];
+  })();
+
   // Selection states
   const [selectedZoneId, setSelectedZoneId] = useState<string>(zones[0]?.id || "");
   const [guestCount, setGuestCount] = useState<number>(2);
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
-  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("19:00");
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>(timeSlots[0] || "19:00");
   const [selectedTableId, setSelectedTableId] = useState<string>("");
 
   // Contact form states
@@ -83,12 +117,6 @@ export default function BookingFlow({
   const availableTables = activeZone?.tables.filter(
     (t) => t.maxGuests >= guestCount && t.minGuests <= guestCount
   ) || [];
-
-  // Default timeslot options
-  const sampleTimeSlots = [
-    "12:00", "12:30", "13:00", "13:30",
-    "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30"
-  ];
 
   // Validation functions
   const validateName = (val: string): string | null => {
@@ -311,7 +339,7 @@ export default function BookingFlow({
           4. Available Time Slots
         </label>
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-          {sampleTimeSlots.map((slot) => {
+          {timeSlots.map((slot) => {
             const isSelected = selectedTimeSlot === slot;
             return (
               <button

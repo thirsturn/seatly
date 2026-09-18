@@ -142,6 +142,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
               restaurantSlug={venue.slug}
               zones={venue.zones}
               slotDurationMinutes={venue.slotDurationMinutes}
+              openingHours={venue.openingHours}
               currentUser={currentUser}
             />
           </div>

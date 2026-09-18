@@ -1,6 +1,8 @@
 import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import QRCodePass, { ReservationData } from "@/components/diner/QRCodePass";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Ticket, Sparkles, Compass } from "lucide-react";
 
@@ -12,9 +14,24 @@ interface BookingsPageProps {
 
 export default async function BookingsPage({ searchParams }: BookingsPageProps) {
   const { id: targetId } = await searchParams;
+  const session = await getSession();
 
-  // Query all recent reservations with restaurant and table details
+  if (!session) {
+    redirect("/login?redirect=/bookings");
+  }
+
+  // Query real user reservations from database (admins can see all or targeted)
+  const whereClause = session.role === "ADMIN"
+    ? (targetId ? { id: targetId } : {})
+    : {
+        OR: [
+          { guestId: session.id },
+          ...(targetId ? [{ id: targetId }] : []),
+        ],
+      };
+
   const reservations = await prisma.reservation.findMany({
+    where: whereClause,
     include: {
       restaurant: true,
       table: {
