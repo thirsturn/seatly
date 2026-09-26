@@ -2,8 +2,9 @@ import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import TableZoneBuilder, { ZoneWithTables } from "@/components/host/TableZoneBuilder";
 import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Store, Layers, SlidersHorizontal, LayoutGrid } from "lucide-react";
+import { Store, Layers, SlidersHorizontal, LayoutGrid, PlusCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +18,22 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
   const { restaurantId } = (await searchParams) || {};
   const session = await getSession();
 
-  let whereClause = {};
-  if (restaurantId) {
-    whereClause = { id: restaurantId };
-  } else if (session?.role === "HOST") {
-    whereClause = { ownerId: session.id };
+  // 1. Enforce Authentication & Role (Host or Admin only)
+  if (!session || (session.role !== "HOST" && session.role !== "ADMIN") || session.status === "SUSPENDED") {
+    redirect("/login?redirect=/host/tables&error=host_only");
   }
 
-  // Query host restaurant with zones and tables from database
+  const isAdmin = session.role === "ADMIN";
+
+  // 2. Multi-tenant Scope: Hosts can ONLY view/edit tables of their own restaurants
+  const whereClause = isAdmin
+    ? (restaurantId ? { id: restaurantId } : {})
+    : {
+        ownerId: session.id,
+        ...(restaurantId ? { id: restaurantId } : {}),
+      };
+
+  // 3. Query host restaurant with zones and tables from database
   let restaurant = await prisma.restaurant.findFirst({
     where: whereClause,
     include: {
@@ -43,8 +52,10 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
     },
   });
 
+  // 4. Fallback if requested restaurantId didn't match (Scoped to owner)
   if (!restaurant) {
     restaurant = await prisma.restaurant.findFirst({
+      where: isAdmin ? {} : { ownerId: session.id },
       include: {
         zones: {
           include: {
@@ -62,14 +73,24 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
     });
   }
 
+  // 5. If host has no venues yet
   if (!restaurant) {
     return (
       <div className="min-h-screen flex flex-col bg-black text-neutral-100">
         <NavBar />
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
           <Store className="w-12 h-12 text-neutral-600" />
-          <h2 className="text-xl font-bold text-white">No restaurant found</h2>
-          <p className="text-xs text-neutral-400">Please seed your database or onboard a venue first.</p>
+          <h2 className="text-xl font-bold text-white">No Restaurant Found</h2>
+          <p className="text-xs text-neutral-400 max-w-sm">
+            You don&apos;t have any venues registered under your host account yet.
+          </p>
+          <Link
+            href="/host/onboarding"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tangerine-500 hover:bg-tangerine-400 text-black text-xs font-bold transition-all shadow-md shadow-tangerine-500/20"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Onboard Your Restaurant</span>
+          </Link>
         </div>
       </div>
     );
