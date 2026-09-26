@@ -23,12 +23,7 @@ export default async function BookingsPage({ searchParams }: BookingsPageProps) 
   // Query real user reservations from database (admins can see all or targeted)
   const whereClause = session.role === "ADMIN"
     ? (targetId ? { id: targetId } : {})
-    : {
-        OR: [
-          { guestId: session.id },
-          ...(targetId ? [{ id: targetId }] : []),
-        ],
-      };
+    : { guestId: session.id };
 
   const reservations = await prisma.reservation.findMany({
     where: whereClause,
@@ -59,7 +54,7 @@ export default async function BookingsPage({ searchParams }: BookingsPageProps) 
       <NavBar />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        
+
         {/* Header */}
         <div className="space-y-2 text-center sm:text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tangerine-500/10 border border-tangerine-500/30 text-tangerine-400 text-xs font-semibold">
