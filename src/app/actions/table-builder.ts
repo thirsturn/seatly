@@ -1,7 +1,29 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+
+// Centralized ownership verification for Table Builder
+async function verifyRestaurantOwnership(restaurantId: string) {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Unauthorized: Please sign in to manage floor plans.");
+  }
+
+  if (session.role === "ADMIN") return session;
+
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { ownerId: true },
+  });
+
+  if (!restaurant || restaurant.ownerId !== session.id) {
+    throw new Error("Forbidden: You do not have permission to modify this restaurant's tables.");
+  }
+
+  return session;
+}
 
 // 1. Create a new Dining Zone (e.g. Patio, Rooftop)
 export async function createZone(input: {
@@ -11,7 +33,9 @@ export async function createZone(input: {
 }) {
   try {
     const { restaurantId, name, description } = input;
-    if (!name.trim()) {
+    await verifyRestaurantOwnership(restaurantId);
+
+    if (!name || !name.trim()) {
       return { success: false, error: "Zone name is required." };
     }
 
@@ -36,6 +60,17 @@ export async function createZone(input: {
 // 2. Delete a Dining Zone (and its associated tables)
 export async function deleteZone(zoneId: string) {
   try {
+    const zone = await prisma.tableZone.findUnique({
+      where: { id: zoneId },
+      select: { restaurantId: true },
+    });
+
+    if (!zone) {
+      return { success: false, error: "Zone not found." };
+    }
+
+    await verifyRestaurantOwnership(zone.restaurantId);
+
     await prisma.tableZone.delete({
       where: { id: zoneId },
     });
@@ -60,8 +95,9 @@ export async function createTable(input: {
 }) {
   try {
     const { restaurantId, zoneId, label, minGuests, maxGuests } = input;
+    await verifyRestaurantOwnership(restaurantId);
 
-    if (!label.trim()) {
+    if (!label || !label.trim()) {
       return { success: false, error: "Table label is required (e.g. Booth 4)." };
     }
     if (minGuests > maxGuests) {
@@ -92,6 +128,17 @@ export async function createTable(input: {
 // 4. Toggle table active/maintenance state
 export async function toggleTableActive(tableId: string, isActive: boolean) {
   try {
+    const table = await prisma.tableItem.findUnique({
+      where: { id: tableId },
+      select: { restaurantId: true },
+    });
+
+    if (!table) {
+      return { success: false, error: "Table not found." };
+    }
+
+    await verifyRestaurantOwnership(table.restaurantId);
+
     const updated = await prisma.tableItem.update({
       where: { id: tableId },
       data: { isActive },
@@ -110,6 +157,17 @@ export async function toggleTableActive(tableId: string, isActive: boolean) {
 // 5. Delete a Table
 export async function deleteTable(tableId: string) {
   try {
+    const table = await prisma.tableItem.findUnique({
+      where: { id: tableId },
+      select: { restaurantId: true },
+    });
+
+    if (!table) {
+      return { success: false, error: "Table not found." };
+    }
+
+    await verifyRestaurantOwnership(table.restaurantId);
+
     await prisma.tableItem.delete({
       where: { id: tableId },
     });

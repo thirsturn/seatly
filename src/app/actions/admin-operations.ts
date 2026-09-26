@@ -2,6 +2,15 @@
 
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getSession } from "@/lib/auth";
+
+async function requireAdmin(){
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN" || session.status === "SUSPENDED") {
+    throw new Error("Unauthorized: Super Admin privilages required...");
+  }
+  return session;
+}
 
 // 1. Approve, Reject, or Suspend a Venue
 export async function updateVenueStatus(
@@ -9,6 +18,7 @@ export async function updateVenueStatus(
   status: "APPROVED" | "PENDING_APPROVAL" | "REJECTED" | "SUSPENDED"
 ) {
   try {
+    await requireAdmin();
     const updated = await prisma.restaurant.update({
       where: { id: restaurantId },
       data: { status },
@@ -27,6 +37,7 @@ export async function updateVenueStatus(
 // 2. Toggle Featured Badge (gives it priority on the Explore Feed)
 export async function toggleVenueFeatured(restaurantId: string, isFeatured: boolean) {
   try {
+    await requireAdmin();
     const updated = await prisma.restaurant.update({
       where: { id: restaurantId },
       data: { isFeatured },
@@ -45,6 +56,7 @@ export async function toggleVenueFeatured(restaurantId: string, isFeatured: bool
 // 3. Update User Role (GUEST <-> HOST <-> ADMIN)
 export async function updateUserRole(userId: string, role: string) {
   try {
+    await requireAdmin();
     const updated = await prisma.user.update({
       where: { id: userId },
       data: { role },
@@ -62,6 +74,7 @@ export async function updateUserRole(userId: string, role: string) {
 // 4. Suspend or Activate a User
 export async function updateUserStatus(userId: string, status: "ACTIVE" | "SUSPENDED") {
   try {
+    await requireAdmin();
     const updated = await prisma.user.update({
       where: { id: userId },
       data: { status },
