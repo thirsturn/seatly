@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import VenueApprovalList, { AdminVenue } from "@/components/admin/VenueApprovalList";
 import UserDirectoryList, { AdminUser } from "@/components/admin/UserDirectoryList";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { 
   ShieldCheck, 
   Store, 
@@ -13,6 +15,11 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
+  // veriy super admin authentication & privilages
+  const session = await getSession();
+  if (!session || session.role !== "ADMIN" || session.status === "SUSPENDED"){
+    redirect("/login?redirect=/admin&error=admin_required")
+  }
   // 1. Fetch All Marketplace Analytics in Parallel
   const [
     totalVenuesCount,

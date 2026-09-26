@@ -3,8 +3,9 @@ import NavBar from "@/components/ui/NavBar";
 import LiveFloorMatrix, { TableWithStatus } from "@/components/host/liveFloorMatrix";
 import VenueSwitcher from "@/components/host/VenueSwitcher";
 import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Store, QrCode, ShieldCheck } from "lucide-react";
+import { Store, QrCode, ShieldCheck, PlusCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -18,19 +19,23 @@ interface HostDashboardPageProps {
 export default async function HostDashboardPage({ searchParams }: HostDashboardPageProps) {
   const { restaurantId, slug } = (await searchParams) || {};
   const session = await getSession();
-  const isAdmin = session?.role === "ADMIN";
 
-  // Build targeted restaurant query
-  let whereClause = {};
-  if (restaurantId) {
-    whereClause = { id: restaurantId };
-  } else if (slug) {
-    whereClause = { slug };
-  } else if (session?.role === "HOST") {
-    whereClause = { ownerId: session.id };
+  // 1. Enforce Authentication & Role (Host or Admin only)
+  if (!session || (session.role !== "HOST" && session.role !== "ADMIN") || session.status === "SUSPENDED") {
+    redirect("/login?redirect=/host/dashboard&error=host_only");
   }
 
-  // 1. Fetch targeted restaurant
+  const isAdmin = session.role === "ADMIN";
+
+  // 2. Multi-tenant Scope: Hosts can ONLY query restaurants they own; Admins can view any
+  const whereClause = isAdmin
+    ? (restaurantId ? { id: restaurantId } : slug ? { slug } : {})
+    : {
+        ownerId: session.id,
+        ...(restaurantId ? { id: restaurantId } : slug ? { slug } : {}),
+      };
+
+  // 3. Fetch targeted restaurant
   let restaurant = await prisma.restaurant.findFirst({
     where: whereClause,
     include: {
@@ -52,9 +57,10 @@ export default async function HostDashboardPage({ searchParams }: HostDashboardP
     },
   });
 
-  // Fallback if specific restaurant wasn't found
+  // 4. Fallback if specific restaurant wasn't found (Scoped to owner)
   if (!restaurant) {
     restaurant = await prisma.restaurant.findFirst({
+      where: isAdmin ? {} : { ownerId: session.id },
       include: {
         zones: {
           include: {
@@ -75,21 +81,32 @@ export default async function HostDashboardPage({ searchParams }: HostDashboardP
     });
   }
 
+  // 5. If host has no restaurants registered yet
   if (!restaurant) {
     return (
       <div className="min-h-screen flex flex-col bg-black text-neutral-100">
         <NavBar />
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
           <Store className="w-12 h-12 text-neutral-600" />
-          <h2 className="text-xl font-bold text-white">No restaurant found</h2>
-          <p className="text-xs text-neutral-400">Please seed your database or onboard a venue first.</p>
+          <h2 className="text-xl font-bold text-white">No Restaurant Found</h2>
+          <p className="text-xs text-neutral-400 max-w-sm">
+            You don&apos;t have any venues registered under your host account yet.
+          </p>
+          <Link
+            href="/host/onboarding"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-tangerine-500 hover:bg-tangerine-400 text-black text-xs font-bold transition-all shadow-md shadow-tangerine-500/20"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Onboard Your Restaurant</span>
+          </Link>
         </div>
       </div>
     );
   }
 
-  // 2. Fetch all venues for the switcher
+  // 6. Fetch venues for switcher (Scoped to this host only, unless Admin)
   const allVenues = await prisma.restaurant.findMany({
+    where: isAdmin ? {} : { ownerId: session.id },
     select: {
       id: true,
       name: true,
