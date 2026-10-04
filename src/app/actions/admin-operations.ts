@@ -53,22 +53,9 @@ export async function toggleVenueFeatured(restaurantId: string, isFeatured: bool
   }
 }
 
-// 3. Update User Role (GUEST <-> HOST <-> ADMIN)
-export async function updateUserRole(userId: string, role: string) {
-  try {
-    await requireAdmin();
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: { role },
-    });
-
-    revalidatePath("/admin");
-    return { success: true, user: updated };
-  } catch (err: unknown) {
-    console.error("Update user role error:", err);
-    const message = err instanceof Error ? err.message : "Failed to update user role.";
-    return { success: false, error: message };
-  }
+// 3. User Role Modification (Permanently disabled)
+export async function updateUserRole() {
+  return { success: false, error: "Forbidden: Modifying user roles is strictly disabled." };
 }
 
 // 4. Suspend or Activate a User

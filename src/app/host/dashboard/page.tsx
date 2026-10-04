@@ -228,6 +228,7 @@ export default async function HostDashboardPage({ searchParams }: HostDashboardP
           restaurantId={restaurant.id}
           zones={restaurant.zones.map((z) => ({ id: z.id, name: z.name }))}
           initialTables={tablesWithStatus}
+          isAdmin={isAdmin}
         />
 
       </main>

@@ -181,7 +181,7 @@ export default function Navbar() {
                       </Link>
                     )}
 
-                    {(user.role === "HOST" || user.role === "ADMIN") && (
+                    {user.role === "HOST" && (
                       <Link
                         href="/host/dashboard"
                         onClick={() => setUserDropdownOpen(false)}
@@ -312,22 +312,26 @@ export default function Navbar() {
                 <Ticket className="w-4 h-4 text-tangerine-400" />
                 My Booking Passes
               </Link>
-              <Link
-                href="/host/dashboard"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
-              >
-                <Store className="w-4 h-4 text-amber-400" />
-                Host Floorboard
-              </Link>
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                Super Admin Panel
-              </Link>
+              {user?.role === "HOST" && (
+                <Link
+                  href="/host/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                >
+                  <Store className="w-4 h-4 text-amber-400" />
+                  Host Floorboard
+                </Link>
+              )}
+              {user?.role === "ADMIN" && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  Super Admin Panel
+                </Link>
+              )}
             </div>
 
             {/* Location in mobile drawer */}

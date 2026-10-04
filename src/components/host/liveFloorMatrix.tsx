@@ -9,7 +9,8 @@ import {
   UserCheck, 
   LogOut,
   Plus,
-  Camera
+  Camera,
+  ShieldCheck
 } from "lucide-react";
 
 export interface TableWithStatus {
@@ -34,9 +35,15 @@ interface LiveFloorMatrixProps {
   restaurantId: string;
   zones: Array<{ id: string; name: string }>;
   initialTables: TableWithStatus[];
+  isAdmin?: boolean;
 }
 
-export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: LiveFloorMatrixProps) {
+export default function LiveFloorMatrix({
+  restaurantId,
+  zones,
+  initialTables,
+  isAdmin = false,
+}: LiveFloorMatrixProps) {
   const [tables, setTables] = useState<TableWithStatus[]>(initialTables);
   const [selectedZone, setSelectedZone] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
@@ -208,15 +215,22 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
           })}
         </div>
 
-        {/* Scan Diner QR Pass Trigger Button */}
-        <button
-          type="button"
-          onClick={() => setIsScannerOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-xs font-black shadow-lg shadow-tangerine-500/20 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
-        >
-          <Camera className="w-4 h-4" />
-          <span>Scan Diner QR Pass</span>
-        </button>
+        {/* Scan Diner QR Pass Trigger Button (Restricted to Host/Staff) */}
+        {isAdmin ? (
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-neutral-900/90 border border-neutral-800 text-neutral-400 text-xs font-semibold select-none">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <span>Admin Oversight (QR Scan Reserved for Host)</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsScannerOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-xs font-black shadow-lg shadow-tangerine-500/20 hover:scale-105 active:scale-95 transition-all whitespace-nowrap"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Scan Diner QR Pass</span>
+          </button>
+        )}
       </div>
 
       {/* 3. The Interactive Tables Grid */}
@@ -308,45 +322,67 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
 
               {/* Card Action Buttons */}
               <div className="pt-1">
-                {/* 1. Vacant State Action: Seat Walk-in */}
-                {isVacant && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWalkInModalTable(table);
-                      setWalkInGuests(table.minGuests);
-                    }}
-                    className="w-full py-2.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Seat Walk-in</span>
-                  </button>
-                )}
+                {isAdmin ? (
+                  <div className="w-full py-2 px-3 rounded-xl bg-neutral-900/50 border border-neutral-800 text-center select-none">
+                    {isVacant && (
+                      <span className="text-[11px] font-bold text-emerald-400/90 tracking-wide uppercase">
+                        Vacant • Ready
+                      </span>
+                    )}
+                    {isReserved && (
+                      <span className="text-[11px] font-bold text-tangerine-400/90 tracking-wide uppercase">
+                        Reserved • Awaiting Host
+                      </span>
+                    )}
+                    {isSeated && (
+                      <span className="text-[11px] font-bold text-blue-400/90 tracking-wide uppercase">
+                        Seated • Dining Active
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* 1. Vacant State Action: Seat Walk-in */}
+                    {isVacant && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWalkInModalTable(table);
+                          setWalkInGuests(table.minGuests);
+                        }}
+                        className="w-full py-2.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Seat Walk-in</span>
+                      </button>
+                    )}
 
-                {/* 2. Reserved State Action: Seat Guest */}
-                {isReserved && table.activeReservation && (
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleSeatGuest(table.id, table.activeReservation!.id)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-tangerine-500 hover:bg-tangerine-400 text-black text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-tangerine-500/20 disabled:opacity-50"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>Seat Guest</span>
-                  </button>
-                )}
+                    {/* 2. Reserved State Action: Seat Guest */}
+                    {isReserved && table.activeReservation && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleSeatGuest(table.id, table.activeReservation!.id)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-tangerine-500 hover:bg-tangerine-400 text-black text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-tangerine-500/20 disabled:opacity-50"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>Seat Guest</span>
+                      </button>
+                    )}
 
-                {/* 3. Seated State Action: Clear Table */}
-                {isSeated && table.activeReservation && (
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleClearTable(table.id, table.activeReservation!.id)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-blue-500/30 text-blue-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Clear Table</span>
-                  </button>
+                    {/* 3. Seated State Action: Clear Table */}
+                    {isSeated && table.activeReservation && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleClearTable(table.id, table.activeReservation!.id)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-blue-500/30 text-blue-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Clear Table</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -354,8 +390,8 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
         })}
       </div>
 
-      {/* 4. Quick Walk-in Modal */}
-      {walkInModalTable && (
+      {/* 4. Quick Walk-in Modal (Host Only) */}
+      {!isAdmin && walkInModalTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-3xl bg-neutral-950 border border-neutral-800 p-6 space-y-5 shadow-2xl">
             <div>
@@ -424,31 +460,33 @@ export default function LiveFloorMatrix({ restaurantId, zones, initialTables }: 
         </div>
       )}
 
-      {/* 5. Live QR Code Scanner Modal */}
-      <QRScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onCheckInSuccess={(reservation) => {
-          setTables((prev) =>
-            prev.map((t) =>
-              t.id === reservation.tableId
-                ? {
-                    ...t,
-                    status: "SEATED",
-                    activeReservation: {
-                      id: reservation.id,
-                      guestName: reservation.guestName,
-                      guestCount: reservation.guestCount,
-                      startTime: reservation.startTime,
-                      endTime: new Date(new Date(reservation.startTime).getTime() + 90 * 60000),
-                      specialRequests: reservation.specialRequests,
-                    },
-                  }
-                : t
-            )
-          );
-        }}
-      />
+      {/* 5. Live QR Code Scanner Modal (Host Only) */}
+      {!isAdmin && (
+        <QRScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onCheckInSuccess={(reservation) => {
+            setTables((prev) =>
+              prev.map((t) =>
+                t.id === reservation.tableId
+                  ? {
+                      ...t,
+                      status: "SEATED",
+                      activeReservation: {
+                        id: reservation.id,
+                        guestName: reservation.guestName,
+                        guestCount: reservation.guestCount,
+                        startTime: reservation.startTime,
+                        endTime: new Date(new Date(reservation.startTime).getTime() + 90 * 60000),
+                        specialRequests: reservation.specialRequests,
+                      },
+                    }
+                  : t
+              )
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

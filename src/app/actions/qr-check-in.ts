@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
 
 export interface CheckInResult {
   success: boolean;
@@ -19,6 +20,20 @@ export interface CheckInResult {
 
 export async function verifyAndCheckInToken(token: string): Promise<CheckInResult> {
   try {
+    const session = await getSession();
+    if (session?.role === "ADMIN") {
+      return {
+        success: false,
+        error: "Admins cannot check in diner passes. This operational task is strictly reserved for Restaurant Hosts.",
+      };
+    }
+    if (!session || session.role !== "HOST") {
+      return {
+        success: false,
+        error: "Unauthorized: Only Restaurant Hosts can scan and check in diner passes.",
+      };
+    }
+
     const cleanToken = token.trim().toUpperCase();
 
     if (!cleanToken) {

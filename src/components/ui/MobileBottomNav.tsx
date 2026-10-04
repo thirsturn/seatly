@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Ticket, Store, ShieldCheck } from "lucide-react";
 
+import { useState, useEffect } from "react";
+import { getCurrentUser } from "@/app/actions/auth";
+
 interface NavItem {
   name: string;
   href: string;
@@ -60,6 +63,19 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
+  const [role, setRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    getCurrentUser()
+      .then((u) => setRole(u?.role || null))
+      .catch(() => setRole(null));
+  }, [pathname]);
+
+  const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.name === "Host Floor") return role === "HOST";
+    if (item.name === "Admin") return role === "ADMIN";
+    return true;
+  });
 
   return (
     <div className="md:hidden fixed bottom-2 sm:bottom-3 inset-x-0 z-40 px-2 sm:px-4 pointer-events-none">
@@ -67,7 +83,7 @@ export default function MobileBottomNav() {
         aria-label="Mobile Navigation Dock"
         className="pointer-events-auto w-full max-w-sm mx-auto bg-neutral-950/90 backdrop-blur-xl border border-neutral-800/90 rounded-2xl shadow-2xl shadow-black/80 p-1 flex items-center justify-between transition-all"
       >
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const active = item.isActive(pathname);
           const Icon = item.icon;
 
