@@ -5,14 +5,20 @@ import crypto from "crypto";
 import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 
-// Helper to verify caller is the venue owner or an admin
+// Helper to verify caller is the authorized venue owner (strictly Host role)
 async function verifyRestaurantOwnership(restaurantId: string) {
   const session = await getSession();
   if (!session) {
     throw new Error("Unauthorized: Please sign in to manage tables.");
   }
 
-  if (session.role === "ADMIN") return session;
+  if (session.role === "ADMIN") {
+    throw new Error("Forbidden: Super Admins cannot modify table seating or perform host operations.");
+  }
+
+  if (session.role !== "HOST") {
+    throw new Error("Forbidden: Only Restaurant Hosts can perform table seating operations.");
+  }
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
