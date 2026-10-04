@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateUserRole, updateUserStatus } from "@/app/actions/admin-operations";
+import { updateUserStatus } from "@/app/actions/admin-operations";
 import { 
   Lock, 
   Unlock,
@@ -36,16 +36,6 @@ export default function UserDirectoryList({ initialUsers }: UserDirectoryListPro
       u.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleRoleChange = (userId: string, newRole: string) => {
-    startTransition(async () => {
-      const res = await updateUserRole(userId, newRole);
-      if (res.success) {
-        setUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
-        );
-      }
-    });
-  };
 
   const handleStatusToggle = (userId: string, currentStatus: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
@@ -100,18 +90,23 @@ export default function UserDirectoryList({ initialUsers }: UserDirectoryListPro
                       </div>
                     </td>
 
-                    {/* Role Dropdown */}
+                    {/* Role (Read-only Badge) */}
                     <td className="px-5 py-4">
-                      <select
-                        value={user.role}
-                        disabled={isPending}
-                        onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                        className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-700 text-white text-xs font-semibold focus:outline-none focus:border-blue-500"
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide select-none ${
+                          user.role === "ADMIN"
+                            ? "bg-purple-500/10 border border-purple-500/30 text-purple-400"
+                            : user.role === "HOST"
+                            ? "bg-tangerine-500/10 border border-tangerine-500/30 text-tangerine-400"
+                            : "bg-blue-500/10 border border-blue-500/30 text-blue-400"
+                        }`}
                       >
-                        <option value="GUEST">GUEST (Diner)</option>
-                        <option value="HOST">HOST (Owner)</option>
-                        <option value="ADMIN">ADMIN (Super)</option>
-                      </select>
+                        {user.role === "ADMIN"
+                          ? "ADMIN (Super)"
+                          : user.role === "HOST"
+                          ? "HOST (Owner)"
+                          : "GUEST (Diner)"}
+                      </span>
                     </td>
 
                     {/* Activity Counters */}

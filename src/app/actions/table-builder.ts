@@ -11,7 +11,13 @@ async function verifyRestaurantOwnership(restaurantId: string) {
     throw new Error("Unauthorized: Please sign in to manage floor plans.");
   }
 
-  if (session.role === "ADMIN") return session;
+  if (session.role === "ADMIN") {
+    throw new Error("Forbidden: Super Admins cannot configure restaurant floor plans or tables. This is restricted to Hosts.");
+  }
+
+  if (session.role !== "HOST") {
+    throw new Error("Forbidden: Only Restaurant Hosts can modify table layouts.");
+  }
 
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },

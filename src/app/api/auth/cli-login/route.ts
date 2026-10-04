@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyCliAdminToken, signToken, COOKIE_NAME } from "@/lib/jwt";
 
 export async function GET(request: NextRequest) {
+  // Production Security Guard:
+  // CLI Login is permitted during local development. In production cloud environments,
+  // it is disabled by default to prevent unauthorized token exchange unless explicitly allowed.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_CLI_LOGIN !== "true") {
+    return NextResponse.json(
+      { error: "Forbidden: CLI Magic Login is disabled in production environment for security." },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const token = searchParams.get("token");
 

@@ -18,20 +18,19 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
   const { restaurantId } = (await searchParams) || {};
   const session = await getSession();
 
-  // 1. Enforce Authentication & Role (Host or Admin only)
-  if (!session || (session.role !== "HOST" && session.role !== "ADMIN") || session.status === "SUSPENDED") {
+  // 1. Enforce Authentication & Role (Strictly Host only)
+  if (!session || session.role !== "HOST" || session.status === "SUSPENDED") {
+    if (session?.role === "ADMIN") {
+      redirect("/admin?error=table_builder_host_only");
+    }
     redirect("/login?redirect=/host/tables&error=host_only");
   }
 
-  const isAdmin = session.role === "ADMIN";
-
   // 2. Multi-tenant Scope: Hosts can ONLY view/edit tables of their own restaurants
-  const whereClause = isAdmin
-    ? (restaurantId ? { id: restaurantId } : {})
-    : {
-        ownerId: session.id,
-        ...(restaurantId ? { id: restaurantId } : {}),
-      };
+  const whereClause = {
+    ownerId: session.id,
+    ...(restaurantId ? { id: restaurantId } : {}),
+  };
 
   // 3. Query host restaurant with zones and tables from database
   let restaurant = await prisma.restaurant.findFirst({
@@ -55,7 +54,7 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
   // 4. Fallback if requested restaurantId didn't match (Scoped to owner)
   if (!restaurant) {
     restaurant = await prisma.restaurant.findFirst({
-      where: isAdmin ? {} : { ownerId: session.id },
+      where: { ownerId: session.id },
       include: {
         zones: {
           include: {
