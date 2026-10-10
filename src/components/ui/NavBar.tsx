@@ -75,6 +75,8 @@ export default function Navbar() {
                   ? "/host/dashboard"
                   : user?.role === "ADMIN"
                   ? "/admin"
+                  : user?.role === "MANAGER"
+                  ? "/manager/dashboard"
                   : "/"
               }
               className="flex items-center gap-2 group"
@@ -151,7 +153,7 @@ export default function Navbar() {
                   }`}
                 >
                   <Store className="w-3.5 h-3.5" />
-                  Host Floorboard
+                  Host Portfolio
                 </Link>
                 <Link
                   href="/host/tables"
@@ -165,6 +167,20 @@ export default function Navbar() {
                   Tables & Zones
                 </Link>
               </>
+            )}
+
+            {user?.role === "MANAGER" && (
+              <Link
+                href="/manager/dashboard"
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  isActive("/manager/dashboard")
+                    ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                    : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                }`}
+              >
+                <Store className="w-3.5 h-3.5" />
+                Manager Dashboard
+              </Link>
             )}
 
             {user?.role === "ADMIN" && (
@@ -206,6 +222,8 @@ export default function Navbar() {
                         ? "bg-emerald-500/20 text-emerald-400"
                         : user.role === "HOST"
                         ? "bg-tangerine-500/20 text-tangerine-400"
+                        : user.role === "MANAGER"
+                        ? "bg-amber-500/20 text-amber-400"
                         : "bg-blue-500/20 text-blue-400"
                     }`}
                   >
@@ -244,7 +262,7 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors"
                         >
                           <Store className="w-4 h-4 text-tangerine-400" />
-                          <span>Host Floorboard</span>
+                          <span>Host Portfolio</span>
                         </Link>
                         <Link
                           href="/host/onboarding"
@@ -255,6 +273,17 @@ export default function Navbar() {
                           <span>+ Register Restaurant</span>
                         </Link>
                       </>
+                    )}
+
+                    {user.role === "MANAGER" && (
+                      <Link
+                        href="/manager/dashboard"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors"
+                      >
+                        <Store className="w-4 h-4 text-amber-400" />
+                        <span>Manager Dashboard</span>
+                      </Link>
                     )}
 
                     <Link
@@ -389,7 +418,7 @@ export default function Navbar() {
                     className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
                   >
                     <Store className="w-4 h-4 text-amber-400" />
-                    Host Floorboard
+                    Host Portfolio
                   </Link>
                   <Link
                     href="/host/tables"
@@ -408,6 +437,16 @@ export default function Navbar() {
                     + Register Restaurant
                   </Link>
                 </>
+              )}
+              {user?.role === "MANAGER" && (
+                <Link
+                  href="/manager/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                >
+                  <Store className="w-4 h-4 text-amber-400" />
+                  Manager Dashboard
+                </Link>
               )}
               {user?.role === "ADMIN" && (
                 <Link

@@ -9,8 +9,9 @@ export interface SessionPayload {
   id: string;
   email: string;
   name: string;
-  role: "GUEST" | "HOST" | "ADMIN";
+  role: "GUEST" | "HOST" | "ADMIN" | "MANAGER";
   status: string;
+  mustChangePassword?: boolean;
 }
 
 // 1. Sign JWT
