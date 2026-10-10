@@ -166,6 +166,7 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
 
         {/* Interactive Zone & Table Builder Component */}
         <TableZoneBuilder
+          key={restaurant.id}
           restaurantId={restaurant.id}
           initialZones={restaurant.zones as ZoneWithTables[]}
         />

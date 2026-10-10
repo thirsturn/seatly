@@ -54,6 +54,7 @@ export default function VenueSwitcher({
     setIsOpen(false);
     setSearch("");
     router.push(`${basePath}?restaurantId=${id}`);
+    router.refresh();
   };
 
   return (

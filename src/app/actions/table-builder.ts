@@ -110,6 +110,16 @@ export async function createTable(input: {
       return { success: false, error: "Minimum guests cannot exceed maximum capacity." };
     }
 
+    // Verify that the zone belongs to this specific restaurant
+    const zone = await prisma.tableZone.findUnique({
+      where: { id: zoneId },
+      select: { restaurantId: true },
+    });
+
+    if (!zone || zone.restaurantId !== restaurantId) {
+      return { success: false, error: "Target zone does not belong to this restaurant." };
+    }
+
     const table = await prisma.tableItem.create({
       data: {
         restaurantId,
