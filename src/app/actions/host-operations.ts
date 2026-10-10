@@ -164,3 +164,160 @@ export async function removeRestaurantManager(restaurantId: string) {
     return { success: false, error: message };
   }
 }
+
+// Helper to verify venue operator permissions (Host Owner, Assigned Manager, or Super Admin)
+async function verifyVenueOperator(restaurantId: string) {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Unauthorized: Please log in.");
+  }
+
+  if (session.role === "ADMIN") return session;
+
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { id: restaurantId },
+    select: { ownerId: true, managerId: true },
+  });
+
+  if (!restaurant) {
+    throw new Error("Restaurant not found.");
+  }
+
+  if (session.role === "HOST" && restaurant.ownerId === session.id) {
+    return session;
+  }
+
+  if (session.role === "MANAGER" && restaurant.managerId === session.id) {
+    return session;
+  }
+
+  throw new Error("Forbidden: You are not authorized to manage tables for this restaurant.");
+}
+
+// 1. Seat a booked guest (CONFIRMED -> SEATED)
+export async function seatGuest(reservationId: string) {
+  try {
+    const reservation = await prisma.reservation.findUnique({
+      where: { id: reservationId },
+      select: { restaurantId: true, status: true },
+    });
+
+    if (!reservation) {
+      return { success: false, error: "Reservation not found." };
+    }
+
+    await verifyVenueOperator(reservation.restaurantId);
+
+    const updated = await prisma.reservation.update({
+      where: { id: reservationId },
+      data: { status: "SEATED" },
+    });
+
+    revalidatePath("/manager/dashboard");
+    revalidatePath("/host/dashboard");
+    return { success: true, reservation: updated };
+  } catch (err: unknown) {
+    console.error("Seat guest error:", err);
+    const message = err instanceof Error ? err.message : "Failed to seat guest.";
+    return { success: false, error: message };
+  }
+}
+
+// 2. Clear table upon dining completion (SEATED -> COMPLETED)
+export async function clearTable(reservationId: string) {
+  try {
+    const reservation = await prisma.reservation.findUnique({
+      where: { id: reservationId },
+      select: { restaurantId: true },
+    });
+
+    if (!reservation) {
+      return { success: false, error: "Reservation not found." };
+    }
+
+    await verifyVenueOperator(reservation.restaurantId);
+
+    const updated = await prisma.reservation.update({
+      where: { id: reservationId },
+      data: { status: "COMPLETED" },
+    });
+
+    revalidatePath("/manager/dashboard");
+    revalidatePath("/host/dashboard");
+    return { success: true, reservation: updated };
+  } catch (err: unknown) {
+    console.error("Clear table error:", err);
+    const message = err instanceof Error ? err.message : "Failed to clear table.";
+    return { success: false, error: message };
+  }
+}
+
+// 3. Quick-seat a walk-in diner without pre-booking
+export async function seatWalkIn(input: {
+  restaurantId: string;
+  tableId: string;
+  guestCount: number;
+  guestName: string;
+}) {
+  try {
+    const { restaurantId, tableId, guestCount, guestName } = input;
+    await verifyVenueOperator(restaurantId);
+
+    const now = new Date();
+    const endTime = new Date(now.getTime() + 90 * 60000); // 90 min default
+    const qrCodeToken = `WALK-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
+    const reservation = await prisma.reservation.create({
+      data: {
+        restaurantId,
+        tableId,
+        guestName: guestName.trim() || "Walk-in Guest",
+        guestPhone: "Walk-in",
+        guestCount: Number(guestCount) || 2,
+        startTime: now,
+        endTime,
+        status: "SEATED",
+        qrCodeToken,
+      },
+    });
+
+    revalidatePath("/manager/dashboard");
+    revalidatePath("/host/dashboard");
+    return { success: true, reservation };
+  } catch (err: unknown) {
+    console.error("Walk-in seating error:", err);
+    const message = err instanceof Error ? err.message : "Failed to seat walk-in.";
+    return { success: false, error: message };
+  }
+}
+
+// 4. Manager password update action (for first login or password change)
+export async function updateManagerPassword(newPassword: string) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return { success: false, error: "Unauthorized: Please log in." };
+    }
+
+    const cleanPass = (newPassword || "").trim();
+    if (cleanPass.length < 6) {
+      return { success: false, error: "Password must be at least 6 characters long." };
+    }
+
+    const newHash = await hashPassword(cleanPass);
+    await prisma.user.update({
+      where: { id: session.id },
+      data: {
+        passwordHash: newHash,
+        mustChangePassword: false,
+      },
+    });
+
+    revalidatePath("/manager/dashboard");
+    return { success: true, message: "Password updated successfully!" };
+  } catch (err: unknown) {
+    console.error("Update password error:", err);
+    const message = err instanceof Error ? err.message : "Failed to update password.";
+    return { success: false, error: message };
+  }
+}
