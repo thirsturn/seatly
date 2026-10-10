@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Store, ChevronDown, Search, ShieldCheck, Check } from "lucide-react";
+import { Store, ChevronDown, Search, ShieldCheck, Check, PlusCircle } from "lucide-react";
 
 export interface SwitcherVenue {
   id: string;
@@ -16,6 +16,7 @@ interface VenueSwitcherProps {
   currentRestaurantName: string;
   venues: SwitcherVenue[];
   isAdmin?: boolean;
+  basePath?: string;
 }
 
 export default function VenueSwitcher({
@@ -23,6 +24,7 @@ export default function VenueSwitcher({
   currentRestaurantName,
   venues,
   isAdmin = false,
+  basePath = "/host/dashboard",
 }: VenueSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -49,7 +51,7 @@ export default function VenueSwitcher({
   const handleSelect = (id: string) => {
     setIsOpen(false);
     setSearch("");
-    router.push(`/host/dashboard?restaurantId=${id}`);
+    router.push(`${basePath}?restaurantId=${id}`);
   };
 
   return (
@@ -119,19 +121,31 @@ export default function VenueSwitcher({
             )}
           </div>
 
-          {/* Admin shortcut if applicable */}
-          {isAdmin && (
+            {/* Host: Register another restaurant */}
             <div className="pt-2 border-t border-neutral-850">
               <Link
-                href="/admin"
+                href="/host/onboarding"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-tangerine-400 hover:text-tangerine-300 hover:bg-neutral-900 transition-colors"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-                <span>Return to Super Admin Panel</span>
+                <PlusCircle className="w-3.5 h-3.5 text-tangerine-400" />
+                <span>+ Register Another Restaurant</span>
               </Link>
             </div>
-          )}
+
+            {/* Admin shortcut if applicable */}
+            {isAdmin && (
+              <div className="pt-1 border-t border-neutral-850">
+                <Link
+                  href="/admin"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Return to Super Admin Panel</span>
+                </Link>
+              </div>
+            )}
         </div>
       )}
     </div>

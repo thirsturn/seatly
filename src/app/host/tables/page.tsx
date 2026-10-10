@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import TableZoneBuilder, { ZoneWithTables } from "@/components/host/TableZoneBuilder";
+import VenueSwitcher from "@/components/host/VenueSwitcher";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -95,6 +96,19 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
     );
   }
 
+  // 6. Fetch all host venues for switcher
+  const allVenues = await prisma.restaurant.findMany({
+    where: { ownerId: session.id },
+    select: {
+      id: true,
+      name: true,
+      city: true,
+    },
+    orderBy: {
+      name: "asc",
+    },
+  });
+
   return (
     <div className="min-h-screen flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white">
       <NavBar />
@@ -103,15 +117,29 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
         
         {/* Host Header & Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800/80 pb-6">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold mb-2">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold">
               <Layers className="w-3.5 h-3.5" />
               Floor Plan & Table Builder
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              {restaurant.name}
-            </h1>
-            <p className="text-xs text-neutral-400 mt-1">
+            
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                {restaurant.name}
+              </h1>
+
+              {/* Venue Switcher for multi-venue hosts */}
+              {allVenues.length > 0 && (
+                <VenueSwitcher
+                  currentRestaurantId={restaurant.id}
+                  currentRestaurantName={restaurant.name}
+                  venues={allVenues}
+                  basePath="/host/tables"
+                />
+              )}
+            </div>
+
+            <p className="text-xs text-neutral-400">
               Configure dining atmospheres, manage seating zones, and add custom tables with capacity limits.
             </p>
           </div>
@@ -119,14 +147,14 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
           {/* Nav Switcher: Dashboard vs Tables */}
           <div className="flex items-center gap-2 p-1 rounded-2xl bg-neutral-900 border border-neutral-800">
             <Link
-              href="/host/dashboard"
+              href={`/host/dashboard?restaurantId=${restaurant.id}`}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white transition-colors"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               <span>Live Floorboard</span>
             </Link>
             <Link
-              href="/host/tables"
+              href={`/host/tables?restaurantId=${restaurant.id}`}
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-tangerine-500 text-black shadow-md shadow-tangerine-500/20"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />

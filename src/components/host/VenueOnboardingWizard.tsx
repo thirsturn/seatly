@@ -23,6 +23,7 @@ import {
   Image as ImageIcon,
   Star
 } from "lucide-react";
+import { AVAILABLE_VIBES, MAX_VIBES_PER_RESTAURANT } from "@/lib/vibes";
 
 export default function VenueOnboardingWizard() {
   const [step, setStep] = useState<number>(1);
@@ -36,6 +37,17 @@ export default function VenueOnboardingWizard() {
   const [city, setCity] = useState("Seattle");
   const [address, setAddress] = useState("");
   const [description, setDescription] = useState("");
+  const [selectedVibes, setSelectedVibes] = useState<string[]>(["coffee"]);
+
+  const toggleVibe = (vibeId: string) => {
+    setSelectedVibes((prev) =>
+      prev.includes(vibeId)
+        ? prev.filter((id) => id !== vibeId)
+        : prev.length < MAX_VIBES_PER_RESTAURANT
+        ? [...prev, vibeId]
+        : prev
+    );
+  };
   
   // Image Upload State
   const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
@@ -161,6 +173,7 @@ export default function VenueOnboardingWizard() {
         city,
         address,
         description,
+        vibes: selectedVibes,
         photos: photosToSubmit,
         photoUrl: photosToSubmit[0] || undefined,
         openTime,
@@ -249,19 +262,31 @@ export default function VenueOnboardingWizard() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto pt-4">
             <Link
-              href="/host/dashboard"
+              href={`/host/dashboard?restaurantId=${createdVenue.id}`}
               className="py-3 px-4 rounded-xl bg-tangerine-500 hover:bg-tangerine-400 text-black text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-tangerine-500/20"
             >
               <LayoutGrid className="w-4 h-4" />
               <span>Go to Host Floorboard</span>
             </Link>
-            <Link
-              href="/admin"
-              className="py-3 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 text-xs font-bold flex items-center justify-center gap-2"
+            <button
+              type="button"
+              onClick={() => {
+                setCreatedVenue(null);
+                setStep(1);
+                setName("");
+                setCuisine("Specialty Coffee & Bakery");
+                setCity("Seattle");
+                setAddress("");
+                setDescription("");
+                setUploadedPhotos([]);
+                setPhotoUrl("");
+                setSelectedVibes(["coffee"]);
+              }}
+              className="py-3 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
             >
-              <ShieldCheck className="w-4 h-4 text-blue-400" />
-              <span>Review in Admin Queue</span>
-            </Link>
+              <Plus className="w-4 h-4 text-tangerine-400" />
+              <span>Register Another Restaurant</span>
+            </button>
           </div>
         </div>
       ) : (
@@ -338,6 +363,76 @@ export default function VenueOnboardingWizard() {
                     placeholder="Describe your dining atmosphere, seasonal ingredients, or signature dishes..."
                     className="w-full px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500 leading-relaxed"
                   />
+                </div>
+
+                {/* Restaurant Vibes & Ambiance Selector */}
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <label className="text-xs font-bold text-neutral-200 block flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-tangerine-400" />
+                        <span>Restaurant Vibes & Atmosphere</span>
+                      </label>
+                      <span className="text-[11px] text-neutral-400">
+                        Select tags describing your venue vibe so guests can discover you in vibe searches.
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-400">
+                      {selectedVibes.length}/{MAX_VIBES_PER_RESTAURANT} selected
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                    {AVAILABLE_VIBES.map((vibe) => {
+                      const Icon = vibe.icon;
+                      const isSelected = selectedVibes.includes(vibe.id);
+                      return (
+                        <button
+                          key={vibe.id}
+                          type="button"
+                          onClick={() => toggleVibe(vibe.id)}
+                          className={`relative p-3 rounded-xl border text-left transition-all duration-200 flex flex-col justify-between gap-1.5 ${
+                            isSelected
+                              ? "bg-tangerine-500/15 border-tangerine-500/80 shadow-md shadow-tangerine-500/10 ring-1 ring-tangerine-500/40"
+                              : "bg-neutral-900/60 hover:bg-neutral-900 border-neutral-800 hover:border-neutral-700 text-neutral-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center gap-2">
+                              <div
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                                  isSelected
+                                    ? "bg-tangerine-500 text-black font-bold"
+                                    : "bg-neutral-800 text-neutral-400"
+                                }`}
+                              >
+                                <Icon className="w-3.5 h-3.5" />
+                              </div>
+                              <span
+                                className={`text-xs font-bold ${
+                                  isSelected ? "text-tangerine-300" : "text-white"
+                                }`}
+                              >
+                                {vibe.label}
+                              </span>
+                            </div>
+                            <div
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all ${
+                                isSelected
+                                  ? "bg-tangerine-500 border-tangerine-500 text-black"
+                                  : "border-neutral-700 bg-neutral-900"
+                              }`}
+                            >
+                              {isSelected && <CheckCircle2 className="w-3 h-3 text-black stroke-[3]" />}
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-neutral-400 line-clamp-1 leading-relaxed">
+                            {vibe.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Image Upload from Computer Section */}

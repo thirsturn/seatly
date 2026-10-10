@@ -3,6 +3,8 @@
 import prisma from "@/lib/prisma";
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
+import { getSession } from "@/lib/auth";
+import { sanitizeVibes } from "@/lib/vibes";
 
 export interface OnboardingInput {
   name: string;
@@ -10,6 +12,7 @@ export interface OnboardingInput {
   city: string;
   address: string;
   description: string;
+  vibes?: string[]; // e.g. ["coffee", "patio", "work"]
   photoUrl?: string;
   photos?: string[];
   openTime: string;
@@ -18,80 +21,127 @@ export interface OnboardingInput {
   selectedZones: string[]; // e.g. ["Indoor Dining", "Outdoor Patio"]
 }
 
+// Strict time format validator (HH:MM)
+const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
 export async function createVenueOnboarding(input: OnboardingInput) {
   try {
-    const { 
-      name, 
-      cuisine, 
-      city, 
-      address, 
-      description, 
-      photoUrl, 
-      photos,
-      openTime, 
-      closeTime, 
-      slotDurationMinutes, 
-      selectedZones 
-    } = input;
-
-    if (!name.trim() || !cuisine.trim() || !city.trim()) {
-      return { success: false, error: "Please fill in all required venue details." };
+    // 1. Strict Authentication & Role Check
+    const session = await getSession();
+    if (!session) {
+      return { 
+        success: false, 
+        error: "Unauthorized: Please log in or create an account to register your restaurant." 
+      };
     }
 
-    // 1. Generate clean URL slug
-    let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const existingSlug = await prisma.restaurant.findUnique({ where: { slug } });
-    if (existingSlug) {
-      slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
+    if (session.status === "SUSPENDED") {
+      return { 
+        success: false, 
+        error: "Forbidden: Your account has been suspended. Please contact platform support." 
+      };
     }
 
-    // 2. Associate with Host user (or default demo host)
-    let host = await prisma.user.findFirst({
-      where: { role: "HOST" },
-    });
-
-    if (!host) {
-      host = await prisma.user.create({
-        data: {
-          email: `host-${crypto.randomBytes(3).toString("hex")}@seatly.com`,
-          name: "Restaurant Owner",
-          role: "HOST",
-        },
+    // Ensure user has or is granted HOST role
+    let ownerId = session.id;
+    if (session.role === "GUEST") {
+      await prisma.user.update({
+        where: { id: session.id },
+        data: { role: "HOST" },
       });
     }
 
-    // 3. Prepare photos array JSON
-    const validPhotos = (photos || []).map((p) => p.trim()).filter(Boolean);
+    // 2. Strict Input Sanitization & Validation
+    const name = (input.name || "").trim().slice(0, 100);
+    const cuisine = (input.cuisine || "").trim().slice(0, 60);
+    const city = (input.city || "").trim().slice(0, 60);
+    const address = (input.address || "").trim().slice(0, 200);
+    const description = (input.description || "").trim().slice(0, 2000);
+
+    if (name.length < 2 || cuisine.length < 2 || city.length < 2) {
+      return { 
+        success: false, 
+        error: "Please provide a valid Restaurant Name, Cuisine, and City (at least 2 characters each)." 
+      };
+    }
+
+    // Validate vibes strictly against whitelist
+    const validatedVibes = sanitizeVibes(input.vibes);
+
+    // Validate time inputs
+    const openTime = TIME_REGEX.test(input.openTime) ? input.openTime : "11:00";
+    const closeTime = TIME_REGEX.test(input.closeTime) ? input.closeTime : "22:00";
+
+    // Validate slot duration
+    const slotDurationMinutes = Math.min(Math.max(Number(input.slotDurationMinutes) || 90, 15), 360);
+
+    // 3. Generate secure, clean URL slug
+    const baseSlug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "restaurant";
+    
+    let slug = baseSlug;
+    const existingSlug = await prisma.restaurant.findUnique({ where: { slug } });
+    if (existingSlug) {
+      slug = `${baseSlug}-${crypto.randomBytes(3).toString("hex")}`;
+    }
+
+    // 4. Validate & Sanitize Photos (max 8, enforce valid image URLs/paths)
+    const rawPhotos = Array.isArray(input.photos) ? input.photos : [];
+    if (input.photoUrl?.trim()) {
+      rawPhotos.unshift(input.photoUrl.trim());
+    }
+
+    const validPhotos = rawPhotos
+      .map((p) => (typeof p === "string" ? p.trim() : ""))
+      .filter((p) => {
+        return (
+          p.startsWith("http://") ||
+          p.startsWith("https://") ||
+          p.startsWith("/uploads/") ||
+          p.startsWith("data:image/")
+        );
+      })
+      .slice(0, 8);
+
     const photosArray =
       validPhotos.length > 0
         ? validPhotos
         : [
-            photoUrl?.trim() ||
-              "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80",
           ];
 
-    // 4. Create Restaurant in PENDING_APPROVAL status
+    // 5. Create Restaurant in PENDING_APPROVAL status
     const restaurant = await prisma.restaurant.create({
       data: {
-        ownerId: host.id,
-        name: name.trim(),
+        ownerId,
+        name,
         slug,
-        cuisine: cuisine.trim(),
-        city: city.trim(),
-        address: address.trim() || `${city} City Center`,
-        description: description.trim() || "A wonderful dining experience with curated seating atmospheres.",
+        cuisine,
+        city,
+        address: address || `${city} City Center`,
+        description: description || "A wonderful dining experience with curated seating atmospheres.",
         photos: JSON.stringify(photosArray),
-        slotDurationMinutes: Number(slotDurationMinutes) || 90,
+        vibes: JSON.stringify(validatedVibes),
+        slotDurationMinutes,
         openingHours: JSON.stringify([
-          { day: "Everyday", open: openTime || "11:00", close: closeTime || "22:00" },
+          { day: "Everyday", open: openTime, close: closeTime },
         ]),
         status: "PENDING_APPROVAL",
         isFeatured: false,
       },
     });
 
-    // 5. Pre-create selected seating zones and starter tables
-    const zonesToCreate = selectedZones.length > 0 ? selectedZones : ["Main Dining"];
+    // 6. Pre-create selected seating zones (sanitize zone names, max 10 zones)
+    const rawZones = Array.isArray(input.selectedZones) ? input.selectedZones : [];
+    const sanitizedZones = rawZones
+      .map((z) => (typeof z === "string" ? z.trim().slice(0, 50) : ""))
+      .filter(Boolean)
+      .slice(0, 10);
+
+    const zonesToCreate = sanitizedZones.length > 0 ? sanitizedZones : ["Main Dining Room"];
+
     for (const zoneName of zonesToCreate) {
       const zone = await prisma.tableZone.create({
         data: {
@@ -126,6 +176,7 @@ export async function createVenueOnboarding(input: OnboardingInput) {
 
     revalidatePath("/admin");
     revalidatePath("/host/dashboard");
+    revalidatePath("/");
     return { success: true, restaurant };
   } catch (err: unknown) {
     console.error("Onboarding error:", err);

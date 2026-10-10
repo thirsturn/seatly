@@ -11,7 +11,8 @@ import {
   LogOut,
   ChevronDown,
   ShieldCheck,
-  Store
+  Store,
+  PlusCircle
 } from "lucide-react";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import LocationBadge from "@/components/ui/LocationBadge";
@@ -182,14 +183,24 @@ export default function Navbar() {
                     )}
 
                     {user.role === "HOST" && (
-                      <Link
-                        href="/host/dashboard"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors"
-                      >
-                        <Store className="w-4 h-4 text-tangerine-400" />
-                        <span>Host Floorboard</span>
-                      </Link>
+                      <>
+                        <Link
+                          href="/host/dashboard"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900 transition-colors"
+                        >
+                          <Store className="w-4 h-4 text-tangerine-400" />
+                          <span>Host Floorboard</span>
+                        </Link>
+                        <Link
+                          href="/host/onboarding"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-tangerine-400 hover:text-tangerine-300 hover:bg-neutral-900 transition-colors"
+                        >
+                          <PlusCircle className="w-4 h-4 text-tangerine-400" />
+                          <span>+ Register Restaurant</span>
+                        </Link>
+                      </>
                     )}
 
                     <Link
@@ -313,14 +324,24 @@ export default function Navbar() {
                 My Booking Passes
               </Link>
               {user?.role === "HOST" && (
-                <Link
-                  href="/host/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
-                >
-                  <Store className="w-4 h-4 text-amber-400" />
-                  Host Floorboard
-                </Link>
+                <>
+                  <Link
+                    href="/host/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                  >
+                    <Store className="w-4 h-4 text-amber-400" />
+                    Host Floorboard
+                  </Link>
+                  <Link
+                    href="/host/onboarding"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-tangerine-400 hover:bg-neutral-900"
+                  >
+                    <PlusCircle className="w-4 h-4 text-tangerine-400" />
+                    + Register Restaurant
+                  </Link>
+                </>
               )}
               {user?.role === "ADMIN" && (
                 <Link

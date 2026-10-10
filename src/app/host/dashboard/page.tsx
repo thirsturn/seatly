@@ -5,7 +5,7 @@ import VenueSwitcher from "@/components/host/VenueSwitcher";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Store, QrCode, ShieldCheck, PlusCircle } from "lucide-react";
+import { Store, QrCode, ShieldCheck, PlusCircle, SlidersHorizontal, LayoutGrid } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -187,12 +187,13 @@ export default async function HostDashboardPage({ searchParams }: HostDashboardP
               </h1>
 
               {/* Venue Switcher for Admins / Multi-venue hosts */}
-              {allVenues.length > 1 && (
+              {allVenues.length > 0 && (
                 <VenueSwitcher
                   currentRestaurantId={restaurant.id}
                   currentRestaurantName={restaurant.name}
                   venues={allVenues}
                   isAdmin={isAdmin}
+                  basePath="/host/dashboard"
                 />
               )}
             </div>
@@ -202,8 +203,26 @@ export default async function HostDashboardPage({ searchParams }: HostDashboardP
             </p>
           </div>
 
-          {/* Action Tools */}
-          <div className="flex items-center gap-3">
+          {/* Action Tools & Nav Switcher */}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Nav Switcher: Dashboard vs Tables */}
+            <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-neutral-900 border border-neutral-800">
+              <Link
+                href={`/host/dashboard?restaurantId=${restaurant.id}`}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-tangerine-500 text-black shadow-md shadow-tangerine-500/20"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Live Floorboard</span>
+              </Link>
+              <Link
+                href={`/host/tables?restaurantId=${restaurant.id}`}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white transition-colors"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Table Zones</span>
+              </Link>
+            </div>
+
             {isAdmin && (
               <Link
                 href="/admin"
