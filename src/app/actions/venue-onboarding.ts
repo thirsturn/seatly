@@ -6,6 +6,18 @@ import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { sanitizeVibes } from "@/lib/vibes";
 
+export interface ConfiguredTableInput {
+  label: string;
+  minGuests: number;
+  maxGuests: number;
+}
+
+export interface ConfiguredZoneInput {
+  name: string;
+  description?: string;
+  tables?: ConfiguredTableInput[];
+}
+
 export interface OnboardingInput {
   name: string;
   cuisine: string;
@@ -18,7 +30,8 @@ export interface OnboardingInput {
   openTime: string;
   closeTime: string;
   slotDurationMinutes: number;
-  selectedZones: string[]; // e.g. ["Indoor Dining", "Outdoor Patio"]
+  selectedZones?: string[]; // legacy fallback
+  configuredZones?: ConfiguredZoneInput[]; // unique custom zones & tables
 }
 
 // Strict time format validator (HH:MM)
@@ -133,45 +146,114 @@ export async function createVenueOnboarding(input: OnboardingInput) {
       },
     });
 
-    // 6. Pre-create selected seating zones (sanitize zone names, max 10 zones)
-    const rawZones = Array.isArray(input.selectedZones) ? input.selectedZones : [];
-    const sanitizedZones = rawZones
-      .map((z) => (typeof z === "string" ? z.trim().slice(0, 50) : ""))
-      .filter(Boolean)
-      .slice(0, 10);
+    // 6. Pre-create custom seating zones & tables unique to this restaurant
+    if (Array.isArray(input.configuredZones) && input.configuredZones.length > 0) {
+      const sanitizedConfiguredZones = input.configuredZones
+        .filter((z) => z && typeof z.name === "string" && z.name.trim().length > 0)
+        .slice(0, 15);
 
-    const zonesToCreate = sanitizedZones.length > 0 ? sanitizedZones : ["Main Dining Room"];
+      for (const zoneInput of sanitizedConfiguredZones) {
+        const zoneName = zoneInput.name.trim().slice(0, 50);
+        const zoneDesc = (zoneInput.description || `Seating in our ${zoneName.toLowerCase()} area.`).trim().slice(0, 200);
 
-    for (const zoneName of zonesToCreate) {
-      const zone = await prisma.tableZone.create({
-        data: {
-          restaurantId: restaurant.id,
-          name: zoneName,
-          description: `Seating in our ${zoneName.toLowerCase()} area.`,
-        },
-      });
-
-      // Add 2 initial tables to each zone
-      await prisma.tableItem.createMany({
-        data: [
-          {
+        const zone = await prisma.tableZone.create({
+          data: {
             restaurantId: restaurant.id,
-            zoneId: zone.id,
-            label: `${zoneName.split(" ")[0]} Table 1`,
-            minGuests: 2,
-            maxGuests: 4,
-            isActive: true,
+            name: zoneName,
+            description: zoneDesc,
           },
-          {
+        });
+
+        // Add custom tables if configured
+        const tablesInput = Array.isArray(zoneInput.tables) ? zoneInput.tables : [];
+        if (tablesInput.length > 0) {
+          const sanitizedTables = tablesInput
+            .filter((t) => t && typeof t.label === "string" && t.label.trim().length > 0)
+            .slice(0, 50)
+            .map((t, idx) => {
+              const label = t.label.trim().slice(0, 30);
+              const minGuests = Math.max(1, Math.min(Number(t.minGuests) || 2, 20));
+              const maxGuests = Math.max(minGuests, Math.min(Number(t.maxGuests) || 4, 50));
+              return {
+                restaurantId: restaurant.id,
+                zoneId: zone.id,
+                label: label || `${zoneName.split(" ")[0]} T${idx + 1}`,
+                minGuests,
+                maxGuests,
+                isActive: true,
+              };
+            });
+
+          if (sanitizedTables.length > 0) {
+            await prisma.tableItem.createMany({
+              data: sanitizedTables,
+            });
+          }
+        } else {
+          // Default starter tables if zone was added without table list
+          await prisma.tableItem.createMany({
+            data: [
+              {
+                restaurantId: restaurant.id,
+                zoneId: zone.id,
+                label: `${zoneName.split(" ")[0]} Table 1`,
+                minGuests: 2,
+                maxGuests: 4,
+                isActive: true,
+              },
+              {
+                restaurantId: restaurant.id,
+                zoneId: zone.id,
+                label: `${zoneName.split(" ")[0]} Booth 2`,
+                minGuests: 2,
+                maxGuests: 6,
+                isActive: true,
+              },
+            ],
+          });
+        }
+      }
+    } else {
+      // Fallback: Legacy selectedZones array
+      const rawZones = Array.isArray(input.selectedZones) ? input.selectedZones : [];
+      const sanitizedZones = rawZones
+        .map((z) => (typeof z === "string" ? z.trim().slice(0, 50) : ""))
+        .filter(Boolean)
+        .slice(0, 10);
+
+      const zonesToCreate = sanitizedZones.length > 0 ? sanitizedZones : ["Main Dining Room"];
+
+      for (const zoneName of zonesToCreate) {
+        const zone = await prisma.tableZone.create({
+          data: {
             restaurantId: restaurant.id,
-            zoneId: zone.id,
-            label: `${zoneName.split(" ")[0]} Booth 2`,
-            minGuests: 2,
-            maxGuests: 6,
-            isActive: true,
+            name: zoneName,
+            description: `Seating in our ${zoneName.toLowerCase()} area.`,
           },
-        ],
-      });
+        });
+
+        // Add 2 initial tables to each zone
+        await prisma.tableItem.createMany({
+          data: [
+            {
+              restaurantId: restaurant.id,
+              zoneId: zone.id,
+              label: `${zoneName.split(" ")[0]} Table 1`,
+              minGuests: 2,
+              maxGuests: 4,
+              isActive: true,
+            },
+            {
+              restaurantId: restaurant.id,
+              zoneId: zone.id,
+              label: `${zoneName.split(" ")[0]} Booth 2`,
+              minGuests: 2,
+              maxGuests: 6,
+              isActive: true,
+            },
+          ],
+        });
+      }
     }
 
     revalidatePath("/admin");

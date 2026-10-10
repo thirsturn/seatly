@@ -14,6 +14,7 @@ export interface SwitcherVenue {
 interface VenueSwitcherProps {
   currentRestaurantId: string;
   currentRestaurantName: string;
+  currentRestaurantCity?: string;
   venues: SwitcherVenue[];
   isAdmin?: boolean;
   basePath?: string;
@@ -22,6 +23,7 @@ interface VenueSwitcherProps {
 export default function VenueSwitcher({
   currentRestaurantId,
   currentRestaurantName,
+  currentRestaurantCity,
   venues,
   isAdmin = false,
   basePath = "/host/dashboard",
@@ -63,7 +65,9 @@ export default function VenueSwitcher({
         className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 hover:border-neutral-750 text-white text-xs font-bold transition-all shadow-sm group"
       >
         <Store className="w-3.5 h-3.5 text-tangerine-400 group-hover:scale-110 transition-transform" />
-        <span className="max-w-[160px] sm:max-w-[200px] truncate">{currentRestaurantName}</span>
+        <span className="max-w-[160px] sm:max-w-[200px] truncate">
+          {currentRestaurantName}{currentRestaurantCity ? ` (${currentRestaurantCity})` : ""}
+        </span>
         <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
 

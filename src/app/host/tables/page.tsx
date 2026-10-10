@@ -125,7 +125,7 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
             
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                {restaurant.name}
+                {restaurant.name} <span className="text-sm font-semibold text-neutral-400">({restaurant.city})</span>
               </h1>
 
               {/* Venue Switcher for multi-venue hosts */}
@@ -133,6 +133,7 @@ export default async function HostTablesPage({ searchParams }: HostTablesPagePro
                 <VenueSwitcher
                   currentRestaurantId={restaurant.id}
                   currentRestaurantName={restaurant.name}
+                  currentRestaurantCity={restaurant.city}
                   venues={allVenues}
                   basePath="/host/tables"
                 />

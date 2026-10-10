@@ -21,7 +21,12 @@ import {
   Plus,
   Loader2,
   Image as ImageIcon,
-  Star
+  Star,
+  Trash2,
+  Users,
+  ChevronDown,
+  ChevronUp,
+  UtensilsCrossed
 } from "lucide-react";
 import { AVAILABLE_VIBES, MAX_VIBES_PER_RESTAURANT } from "@/lib/vibes";
 
@@ -62,25 +67,169 @@ export default function VenueOnboardingWizard() {
   const [closeTime, setCloseTime] = useState("22:00");
   const [slotDuration, setSlotDuration] = useState(90);
 
-  const [selectedZones, setSelectedZones] = useState<string[]>([
-    "Main Dining Room",
-    "Outdoor Patio",
+  // Custom Unique Zones & Tables State
+  const [zones, setZones] = useState<Array<{
+    id: string;
+    name: string;
+    description: string;
+    tables: Array<{
+      id: string;
+      label: string;
+      minGuests: number;
+      maxGuests: number;
+    }>;
+  }>>([
+    {
+      id: "zone-1",
+      name: "Main Dining Room",
+      description: "Central dining area with cozy tables and booths",
+      tables: [
+        { id: "tbl-1-1", label: "Table 1", minGuests: 2, maxGuests: 4 },
+        { id: "tbl-1-2", label: "Table 2", minGuests: 2, maxGuests: 4 },
+        { id: "tbl-1-3", label: "Booth 3", minGuests: 4, maxGuests: 6 },
+      ],
+    },
+    {
+      id: "zone-2",
+      name: "Outdoor Patio",
+      description: "Open-air garden terrace with umbrella tables",
+      tables: [
+        { id: "tbl-2-1", label: "Patio Table 1", minGuests: 2, maxGuests: 4 },
+        { id: "tbl-2-2", label: "Patio Table 2", minGuests: 2, maxGuests: 4 },
+      ],
+    },
   ]);
 
-  const availableZoneOptions = [
-    { name: "Main Dining Room", desc: "Central cozy tables and booths" },
-    { name: "Outdoor Patio", desc: "Open-air garden terrace with umbrella tables" },
-    { name: "Rooftop Lounge", desc: "Elevated skyline views and cocktail high-tops" },
-    { name: "Bar Counter", desc: "Fast seating for singles and duos" },
+  // Zone Creation input state
+  const [customZoneName, setCustomZoneName] = useState("");
+  const [customZoneDesc, setCustomZoneDesc] = useState("");
+  const [showAddCustomZone, setShowAddCustomZone] = useState(false);
+
+  // New Table Input state (tracked per zone)
+  const [addingTableZoneId, setAddingTableZoneId] = useState<string | null>(null);
+  const [newTableLabel, setNewTableLabel] = useState("");
+  const [newTableMin, setNewTableMin] = useState(2);
+  const [newTableMax, setNewTableMax] = useState(4);
+  const [expandedZoneId, setExpandedZoneId] = useState<string | null>("zone-1");
+
+  const quickZonePresets = [
+    { name: "Rooftop Lounge", desc: "Elevated skyline views and cocktail high-tops", prefix: "Rooftop" },
+    { name: "Bar Counter", desc: "Fast seating for singles and duos along the counter", prefix: "Bar" },
+    { name: "Private VIP Dining", desc: "Secluded area for celebrations and business dinners", prefix: "VIP" },
+    { name: "Garden Terrace", desc: "Lush greenery atmosphere with intimate lighting", prefix: "Garden" },
+    { name: "Balcony Deck", desc: "Scenic balcony seating overlooking the street", prefix: "Deck" },
   ];
 
-  const toggleZone = (zoneName: string) => {
-    setSelectedZones((prev) =>
-      prev.includes(zoneName)
-        ? prev.filter((z) => z !== zoneName)
-        : [...prev, zoneName]
+  const handleAddPresetZone = (preset: { name: string; desc: string; prefix: string }) => {
+    if (zones.some((z) => z.name.toLowerCase() === preset.name.toLowerCase())) return;
+    const newId = `zone-${Date.now()}`;
+    setZones((prev) => [
+      ...prev,
+      {
+        id: newId,
+        name: preset.name,
+        description: preset.desc,
+        tables: [
+          { id: `${newId}-1`, label: `${preset.prefix} 1`, minGuests: 2, maxGuests: 4 },
+          { id: `${newId}-2`, label: `${preset.prefix} 2`, minGuests: 2, maxGuests: 4 },
+        ],
+      },
+    ]);
+    setExpandedZoneId(newId);
+  };
+
+  const handleAddCustomZone = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customZoneName.trim()) return;
+    const trimmedName = customZoneName.trim();
+    const newId = `zone-${Date.now()}`;
+    setZones((prev) => [
+      ...prev,
+      {
+        id: newId,
+        name: trimmedName,
+        description: customZoneDesc.trim() || `Seating in our ${trimmedName.toLowerCase()} area`,
+        tables: [
+          { id: `${newId}-1`, label: `${trimmedName.split(" ")[0]} Table 1`, minGuests: 2, maxGuests: 4 },
+          { id: `${newId}-2`, label: `${trimmedName.split(" ")[0]} Booth 2`, minGuests: 2, maxGuests: 6 },
+        ],
+      },
+    ]);
+    setCustomZoneName("");
+    setCustomZoneDesc("");
+    setShowAddCustomZone(false);
+    setExpandedZoneId(newId);
+  };
+
+  const handleDeleteZone = (zoneId: string) => {
+    setZones((prev) => prev.filter((z) => z.id !== zoneId));
+    if (expandedZoneId === zoneId) setExpandedZoneId(null);
+  };
+
+  const handleAddTableToZone = (zoneId: string) => {
+    if (!newTableLabel.trim()) return;
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id !== zoneId) return z;
+        return {
+          ...z,
+          tables: [
+            ...z.tables,
+            {
+              id: `tbl-${Date.now()}`,
+              label: newTableLabel.trim(),
+              minGuests: Math.max(1, newTableMin),
+              maxGuests: Math.max(newTableMin, newTableMax),
+            },
+          ],
+        };
+      })
+    );
+    setNewTableLabel("");
+    setNewTableMin(2);
+    setNewTableMax(4);
+    setAddingTableZoneId(null);
+  };
+
+  const handleQuickAddTable = (zoneId: string, min: number, max: number, typeName: string) => {
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id !== zoneId) return z;
+        const count = z.tables.length + 1;
+        return {
+          ...z,
+          tables: [
+            ...z.tables,
+            {
+              id: `tbl-${Date.now()}-${count}`,
+              label: `${z.name.split(" ")[0]} ${typeName} ${count}`,
+              minGuests: min,
+              maxGuests: max,
+            },
+          ],
+        };
+      })
     );
   };
+
+  const handleDeleteTable = (zoneId: string, tableId: string) => {
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id !== zoneId) return z;
+        return {
+          ...z,
+          tables: z.tables.filter((t) => t.id !== tableId),
+        };
+      })
+    );
+  };
+
+  const totalZonesCount = zones.length;
+  const totalTablesCount = zones.reduce((acc, z) => acc + z.tables.length, 0);
+  const totalMaxCapacity = zones.reduce(
+    (acc, z) => acc + z.tables.reduce((tAcc, t) => tAcc + (t.maxGuests || 0), 0),
+    0
+  );
 
   // Image Upload Handlers
   const handleFiles = async (files: FileList | File[]) => {
@@ -179,7 +328,16 @@ export default function VenueOnboardingWizard() {
         openTime,
         closeTime,
         slotDurationMinutes: slotDuration,
-        selectedZones,
+        selectedZones: zones.map((z) => z.name),
+        configuredZones: zones.map((z) => ({
+          name: z.name,
+          description: z.description,
+          tables: z.tables.map((t) => ({
+            label: t.label,
+            minGuests: t.minGuests,
+            maxGuests: t.maxGuests,
+          })),
+        })),
       });
 
       if (res.success && res.restaurant) {
@@ -705,65 +863,369 @@ export default function VenueOnboardingWizard() {
             </div>
           )}
 
-          {/* STEP 3: Initial Seating Zones */}
+          {/* STEP 3: Unique Seating Zones & Custom Tables */}
           {step === 3 && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="border-b border-neutral-800 pb-3">
-                <h3 className="text-lg font-black text-white flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-tangerine-400" />
-                  <span>Step 3: Choose Seating Atmospheres</span>
-                </h3>
-                <p className="text-xs text-neutral-400">Select which dining areas you want to offer to guests.</p>
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="border-b border-neutral-800 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-black text-white flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-tangerine-400" />
+                    <span>Step 3: Unique Dining Zones & Custom Tables</span>
+                  </h3>
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Configure custom atmospheres and individual tables unique to this restaurant.
+                  </p>
+                </div>
+
+                {/* Capacity Summary Badge */}
+                <div className="flex items-center gap-2">
+                  <div className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center gap-3 text-xs">
+                    <span className="text-neutral-400">
+                      <strong className="text-white font-bold">{totalZonesCount}</strong> {totalZonesCount === 1 ? "Zone" : "Zones"}
+                    </span>
+                    <span className="text-neutral-600">•</span>
+                    <span className="text-neutral-400">
+                      <strong className="text-white font-bold">{totalTablesCount}</strong> {totalTablesCount === 1 ? "Table" : "Tables"}
+                    </span>
+                    <span className="text-neutral-600">•</span>
+                    <span className="text-tangerine-400 font-bold flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5" />
+                      {totalMaxCapacity} Seats
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {availableZoneOptions.map((opt) => {
-                  const isChecked = selectedZones.includes(opt.name);
+              {/* Add Zone Controls */}
+              <div className="space-y-3 p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-neutral-300 flex items-center gap-1.5">
+                    <Plus className="w-3.5 h-3.5 text-tangerine-400" />
+                    Add More Dining Zones:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCustomZone(!showAddCustomZone)}
+                    className="text-xs font-bold text-tangerine-400 hover:text-tangerine-300 transition-colors flex items-center gap-1 self-start sm:self-auto"
+                  >
+                    {showAddCustomZone ? "Cancel Custom Zone" : "+ Add Custom Named Zone"}
+                  </button>
+                </div>
+
+                {/* Quick Preset Buttons */}
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  {quickZonePresets.map((preset) => {
+                    const isAdded = zones.some((z) => z.name.toLowerCase() === preset.name.toLowerCase());
+                    return (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        disabled={isAdded}
+                        onClick={() => handleAddPresetZone(preset)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                          isAdded
+                            ? "bg-neutral-900 text-neutral-500 border border-neutral-850 cursor-not-allowed opacity-60"
+                            : "bg-neutral-850 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-neutral-750 hover:border-neutral-700 shadow-sm"
+                        }`}
+                      >
+                        <Plus className="w-3 h-3 text-tangerine-400" />
+                        <span>{preset.name}</span>
+                        {isAdded && <span className="text-[10px] text-emerald-400">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Zone Form */}
+                {showAddCustomZone && (
+                  <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3 animate-in fade-in duration-150">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-neutral-400 mb-1">
+                          Zone Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={customZoneName}
+                          onChange={(e) => setCustomZoneName(e.target.value)}
+                          placeholder="e.g. Sea View Terrace, VIP Wine Cellar"
+                          className="w-full px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-tangerine-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-neutral-400 mb-1">
+                          Zone Atmosphere / Description
+                        </label>
+                        <input
+                          type="text"
+                          value={customZoneDesc}
+                          onChange={(e) => setCustomZoneDesc(e.target.value)}
+                          placeholder="e.g. Private secluded booths with ambient lighting"
+                          className="w-full px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-tangerine-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddCustomZone(false)}
+                        className="px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddCustomZone}
+                        disabled={!customZoneName.trim()}
+                        className="px-4 py-1.5 rounded-lg bg-tangerine-500 hover:bg-tangerine-400 text-black font-bold text-xs disabled:opacity-50"
+                      >
+                        Add This Zone
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Active Zones List & Table Customizers */}
+              <div className="space-y-4">
+                {zones.length === 0 && (
+                  <div className="p-8 text-center rounded-2xl bg-neutral-950 border border-neutral-800 text-neutral-400 text-xs space-y-2">
+                    <AlertCircle className="w-6 h-6 text-amber-400 mx-auto" />
+                    <p className="font-bold text-white">No Dining Zones Defined</p>
+                    <p>Please add at least one zone above to configure seating for your restaurant.</p>
+                  </div>
+                )}
+
+                {zones.map((zone) => {
+                  const isExpanded = expandedZoneId === zone.id;
+                  const zoneCapacity = zone.tables.reduce((acc, t) => acc + (t.maxGuests || 0), 0);
+
                   return (
                     <div
-                      key={opt.name}
-                      onClick={() => toggleZone(opt.name)}
-                      className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start gap-3 ${
-                        isChecked
-                          ? "bg-tangerine-500/10 border-tangerine-500/50 shadow-md shadow-tangerine-500/5"
-                          : "bg-neutral-900/60 border-neutral-800 hover:border-neutral-700"
-                      }`}
+                      key={zone.id}
+                      className="rounded-2xl border border-neutral-800 bg-neutral-950/70 overflow-hidden shadow-lg transition-all"
                     >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}} // handled by parent div
-                        className="mt-1 accent-tangerine-500 w-4 h-4 rounded cursor-pointer"
-                      />
-                      <div>
-                        <h4 className="font-bold text-white text-xs">{opt.name}</h4>
-                        <p className="text-[11px] text-neutral-400 mt-0.5">{opt.desc}</p>
+                      {/* Zone Header Ribbon */}
+                      <div className="p-4 flex items-center justify-between gap-3 bg-neutral-900/40">
+                        <div
+                          className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+                          onClick={() => setExpandedZoneId(isExpanded ? null : zone.id)}
+                        >
+                          <div className="w-8 h-8 rounded-xl bg-tangerine-500/10 border border-tangerine-500/30 flex items-center justify-center text-tangerine-400 flex-shrink-0">
+                            <Layers className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="font-bold text-white text-sm truncate">{zone.name}</h4>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-800 border border-neutral-700 text-neutral-300">
+                                {zone.tables.length} {zone.tables.length === 1 ? "Table" : "Tables"}
+                              </span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                {zoneCapacity} Seats
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-400 truncate mt-0.5">{zone.description}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteZone(zone.id)}
+                            className="p-2 rounded-xl text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                            title="Delete this zone"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedZoneId(isExpanded ? null : zone.id)}
+                            className="p-2 rounded-xl text-neutral-400 hover:text-white transition-colors"
+                          >
+                            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </div>
+
+                      {/* Zone Body: Tables Configuration */}
+                      {isExpanded && (
+                        <div className="p-4 space-y-4 border-t border-neutral-800/80 bg-neutral-950/40">
+                          {/* Current Tables Badges */}
+                          <div>
+                            <div className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                              Tables Configured in {zone.name}:
+                            </div>
+
+                            {zone.tables.length === 0 ? (
+                              <p className="text-xs text-neutral-500 italic">No tables inside this zone yet.</p>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                                {zone.tables.map((table) => (
+                                  <div
+                                    key={table.id}
+                                    className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between gap-2 group hover:border-neutral-700 transition-colors"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold text-white truncate">{table.label}</div>
+                                      <div className="text-[10px] text-neutral-400 flex items-center gap-1">
+                                        <Users className="w-3 h-3 text-neutral-500" />
+                                        <span>{table.minGuests} – {table.maxGuests} Guests</span>
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteTable(zone.id, table.id)}
+                                      className="p-1 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                                      title="Remove table"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Table Addition Bar */}
+                          <div className="pt-2 border-t border-neutral-850 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            {/* Quick Add Presets */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] text-neutral-500 font-semibold">Quick Add:</span>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAddTable(zone.id, 2, 2, "2-Top")}
+                                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 text-[11px] font-medium text-neutral-300 hover:text-white"
+                              >
+                                + 2-Top Table
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAddTable(zone.id, 2, 4, "Table")}
+                                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 text-[11px] font-medium text-neutral-300 hover:text-white"
+                              >
+                                + 4-Top Table
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAddTable(zone.id, 4, 6, "Booth")}
+                                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 text-[11px] font-medium text-neutral-300 hover:text-white"
+                              >
+                                + 6-Top Booth
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingTableZoneId(addingTableZoneId === zone.id ? null : zone.id);
+                                setNewTableLabel(`${zone.name.split(" ")[0]} Table ${zone.tables.length + 1}`);
+                              }}
+                              className="text-xs font-bold text-tangerine-400 hover:text-tangerine-300 self-start sm:self-auto flex items-center gap-1"
+                            >
+                              {addingTableZoneId === zone.id ? "Close Form" : "+ Custom Table Label"}
+                            </button>
+                          </div>
+
+                          {/* Custom Table Form */}
+                          {addingTableZoneId === zone.id && (
+                            <div className="p-3 rounded-xl bg-black border border-neutral-800 space-y-3 animate-in fade-in duration-150">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                  <label className="block text-[10px] font-bold text-neutral-400 mb-1">
+                                    Table Label *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={newTableLabel}
+                                    onChange={(e) => setNewTableLabel(e.target.value)}
+                                    placeholder="e.g. Window Booth 4"
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-tangerine-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold text-neutral-400 mb-1">
+                                    Min Guests
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={20}
+                                    value={newTableMin}
+                                    onChange={(e) => setNewTableMin(Math.max(1, Number(e.target.value)))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold text-neutral-400 mb-1">
+                                    Max Capacity
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={newTableMin}
+                                    max={50}
+                                    value={newTableMax}
+                                    onChange={(e) => setNewTableMax(Math.max(newTableMin, Number(e.target.value)))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-white text-xs focus:outline-none focus:border-tangerine-500"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setAddingTableZoneId(null)}
+                                  className="px-3 py-1 rounded-lg text-xs text-neutral-400 hover:text-white"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddTableToZone(zone.id)}
+                                  disabled={!newTableLabel.trim()}
+                                  className="px-3.5 py-1 rounded-lg bg-tangerine-500 hover:bg-tangerine-400 text-black font-bold text-xs disabled:opacity-50"
+                                >
+                                  Save Table
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
 
-              <div className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800/80 text-xs text-neutral-400 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-tangerine-400 flex-shrink-0" />
-                <span>We will automatically generate starter tables for each zone, which you can customize later in your Floor Builder!</span>
+              {/* Floor Plan Tip */}
+              <div className="p-4 rounded-2xl bg-neutral-900/70 border border-neutral-800 text-xs text-neutral-400 flex items-center gap-3">
+                <Sparkles className="w-5 h-5 text-tangerine-400 flex-shrink-0" />
+                <span>
+                  Every restaurant has its own unique, isolated floor plan. You can also reconfigure, add, or toggle tables for maintenance at any time from your <strong>Floor & Table Builder</strong>.
+                </span>
               </div>
 
-              <div className="flex items-center justify-between pt-3">
+              {/* Form Navigation Buttons */}
+              <div className="flex items-center justify-between pt-4 border-t border-neutral-850">
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="px-4 py-2.5 rounded-xl bg-neutral-900 text-neutral-400 hover:text-white text-xs font-bold flex items-center gap-1.5"
+                  className="px-4 py-2.5 rounded-xl bg-neutral-900 text-neutral-400 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
                 </button>
                 <button
                   type="submit"
-                  disabled={isPending || selectedZones.length === 0}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-xs font-black flex items-center gap-2 shadow-lg shadow-tangerine-500/20 disabled:opacity-50"
+                  disabled={isPending || totalZonesCount === 0 || totalTablesCount === 0}
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 text-black text-xs font-black flex items-center gap-2 shadow-lg shadow-tangerine-500/20 disabled:opacity-50 active:scale-95 transition-all"
                 >
-                  {isPending ? "Submitting Registration..." : "Submit Venue for Approval"}
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting Registration...</span>
+                    </>
+                  ) : (
+                    <span>Submit Venue for Approval</span>
+                  )}
                 </button>
               </div>
             </div>
