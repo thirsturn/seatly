@@ -69,7 +69,16 @@ export default function Navbar() {
           
           {/* Left: Brand Logo & City Badge */}
           <div className="flex items-center gap-4 sm:gap-6">
-            <Link href="/" className="flex items-center gap-2 group">
+            <Link
+              href={
+                user?.role === "HOST"
+                  ? "/host/dashboard"
+                  : user?.role === "ADMIN"
+                  ? "/admin"
+                  : "/"
+              }
+              className="flex items-center gap-2 group"
+            >
               <div className="w-8 h-8 rounded-lg bg-neutral-900/80 border border-neutral-800/80 flex items-center justify-center p-1 group-hover:border-neutral-700 transition-all">
                 <svg 
                   className="w-5 h-5 transition-transform duration-200 group-hover:scale-105" 
@@ -104,28 +113,73 @@ export default function Navbar() {
 
           {/* Center: Main Nav Links */}
           <nav className="hidden md:flex items-center gap-1">
-            <Link
-              href="/"
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                isActive("/")
-                  ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                  : "text-neutral-400 hover:text-white hover:bg-neutral-900"
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              Explore
-            </Link>
-            <Link
-              href="/bookings"
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                isActive("/bookings")
-                  ? "bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/20"
-                  : "text-neutral-400 hover:text-white hover:bg-neutral-900"
-              }`}
-            >
-              <Ticket className="w-3.5 h-3.5" />
-              My Passes
-            </Link>
+            {(!user || user.role === "GUEST") && (
+              <>
+                <Link
+                  href="/"
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive("/")
+                      ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                      : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  Explore
+                </Link>
+                <Link
+                  href="/bookings"
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive("/bookings")
+                      ? "bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/20"
+                      : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                  }`}
+                >
+                  <Ticket className="w-3.5 h-3.5" />
+                  My Passes
+                </Link>
+              </>
+            )}
+
+            {user?.role === "HOST" && (
+              <>
+                <Link
+                  href="/host/dashboard"
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive("/host/dashboard")
+                      ? "bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/20"
+                      : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                  }`}
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  Host Floorboard
+                </Link>
+                <Link
+                  href="/host/tables"
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive("/host/tables")
+                      ? "bg-tangerine-500/10 text-tangerine-400 border border-tangerine-500/20"
+                      : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                  }`}
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  Tables & Zones
+                </Link>
+              </>
+            )}
+
+            {user?.role === "ADMIN" && (
+              <Link
+                href="/admin"
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  isActive("/admin")
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    : "text-neutral-400 hover:text-white hover:bg-neutral-900"
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Super Admin Panel
+              </Link>
+            )}
           </nav>
 
           {/* Right: Auth User / Sign In & Theme Toggle (Desktop) */}
@@ -307,22 +361,26 @@ export default function Navbar() {
             )}
 
             <div className="space-y-1 pt-2 border-t border-neutral-800/80">
-              <Link
-                href="/"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
-              >
-                <Compass className="w-4 h-4 text-blue-400" />
-                Explore Venues
-              </Link>
-              <Link
-                href="/bookings"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
-              >
-                <Ticket className="w-4 h-4 text-tangerine-400" />
-                My Booking Passes
-              </Link>
+              {(!user || user.role === "GUEST") && (
+                <>
+                  <Link
+                    href="/"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                  >
+                    <Compass className="w-4 h-4 text-blue-400" />
+                    Explore Venues
+                  </Link>
+                  <Link
+                    href="/bookings"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                  >
+                    <Ticket className="w-4 h-4 text-tangerine-400" />
+                    My Booking Passes
+                  </Link>
+                </>
+              )}
               {user?.role === "HOST" && (
                 <>
                   <Link
@@ -332,6 +390,14 @@ export default function Navbar() {
                   >
                     <Store className="w-4 h-4 text-amber-400" />
                     Host Floorboard
+                  </Link>
+                  <Link
+                    href="/host/tables"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-neutral-200 hover:bg-neutral-900"
+                  >
+                    <PlusCircle className="w-4 h-4 text-tangerine-400" />
+                    Tables & Zones
                   </Link>
                   <Link
                     href="/host/onboarding"

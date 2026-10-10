@@ -6,6 +6,10 @@ import VenueCard from "@/components/diner/VenueCard";
 import Link from "next/link";
 import { Sparkles, UtensilsCrossed } from "lucide-react";
 import { AVAILABLE_VIBES, getVibeKeywords } from "@/lib/vibes";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
+
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   searchParams: Promise<{
@@ -15,6 +19,16 @@ interface PageProps {
 }
 
 export default async function HomePage({ searchParams }: PageProps) {
+  // Only accessible to guest roles or unauthenticated users
+  const session = await getSession();
+  if (session) {
+    if (session.role === "HOST") {
+      redirect("/host/dashboard");
+    } else if (session.role === "ADMIN") {
+      redirect("/admin");
+    }
+  }
+
   const resolvedParams = await searchParams;
   // Strictly sanitize query inputs
   const rawVibe = typeof resolvedParams.vibe === "string" ? resolvedParams.vibe.trim().slice(0, 50).toLowerCase() : "all";
