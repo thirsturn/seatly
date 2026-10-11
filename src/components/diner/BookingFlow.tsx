@@ -130,12 +130,32 @@ export default function BookingFlow({
         setIsCheckingAvailability(true);
       }
       try {
-        const res = await getBookedTableIds(restaurantId, selectedDate, selectedTimeSlot);
-        if (!isCancelled && res.success) {
+        let booked: string[] = [];
+        try {
+          const apiRes = await fetch(
+            `/api/venue/${restaurantId}/availability?date=${selectedDate}&timeSlot=${selectedTimeSlot}`,
+            { cache: "no-store" }
+          );
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            if (data.success && Array.isArray(data.bookedTableIds)) {
+              booked = data.bookedTableIds;
+            }
+          } else {
+            throw new Error("API error fallback");
+          }
+        } catch {
+          const res = await getBookedTableIds(restaurantId, selectedDate, selectedTimeSlot);
+          if (res.success && Array.isArray(res.bookedTableIds)) {
+            booked = res.bookedTableIds;
+          }
+        }
+
+        if (!isCancelled) {
           setBookedTableIds((prev) => {
             const prevKey = [...prev].sort().join(",");
-            const newKey = [...res.bookedTableIds].sort().join(",");
-            return prevKey === newKey ? prev : res.bookedTableIds;
+            const newKey = [...booked].sort().join(",");
+            return prevKey === newKey ? prev : booked;
           });
         }
       } catch (err) {

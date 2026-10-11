@@ -34,7 +34,7 @@ export async function getBookedTableIds(
       return { success: false, error: "Venue not found.", bookedTableIds: [] };
     }
 
-    const startTime = new Date(`${date}T${timeSlot}:00`);
+    const startTime = new Date(`${date}T${timeSlot}:00Z`);
     if (isNaN(startTime.getTime())) {
       return { success: true, bookedTableIds: [] };
     }
@@ -139,7 +139,7 @@ export async function createReservation(input: BookingInput) {
     }
 
     // 3. Calculate startTime and endTime
-    const startTime = new Date(`${date}T${timeSlot}:00`);
+    const startTime = new Date(`${date}T${timeSlot}:00Z`);
     const durationMinutes = restaurant.slotDurationMinutes || 90;
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
 
