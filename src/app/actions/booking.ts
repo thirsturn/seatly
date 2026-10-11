@@ -2,6 +2,8 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import { getSession } from "@/lib/auth";
 import crypto from "crypto";
 
 export interface BookingInput {
@@ -103,6 +105,15 @@ export async function createReservation(input: BookingInput) {
       return { success: false, error: "Reservation date cannot be in the past." };
     }
 
+    // 0. Enforce authentication early
+    const session = await getSession();
+    if (!session) {
+      return {
+        success: false,
+        error: "You must be signed in to create a reservation. Please sign in or create an account to proceed.",
+      };
+    }
+
     // 1. Fetch restaurant for slot duration
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: restaurantId },
@@ -143,53 +154,47 @@ export async function createReservation(input: BookingInput) {
     const durationMinutes = restaurant.slotDurationMinutes || 90;
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
 
-    // 4. Atomic Double-Booking Prevention Check
-    const overlappingReservation = await prisma.reservation.findFirst({
-      where: {
-        tableId: tableId,
-        status: { in: ["CONFIRMED", "SEATED"] },
-        startTime: { lt: endTime },
-        endTime: { gt: startTime },
-      },
-    });
-
-    if (overlappingReservation) {
-      return {
-        success: false,
-        error: `Table "${table.label}" was just booked by another diner for this time slot. Please choose another table or time.`,
-      };
-    }
-
-    // 5. Generate cryptographically secure QR token
+    // 4. Generate cryptographically secure QR token
     const qrCodeToken = `SEAT-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
 
-    // Enforce authentication: user must have an account to create a reservation
-    const { getSession } = await import("@/lib/auth");
-    const session = await getSession();
+    // 5. Atomic Double-Booking Prevention & Reservation Creation inside Serializable Transaction
+    const reservation = await prisma.$transaction(
+      async (tx) => {
+        const overlappingReservation = await tx.reservation.findFirst({
+          where: {
+            tableId: tableId,
+            status: { in: ["CONFIRMED", "SEATED"] },
+            startTime: { lt: endTime },
+            endTime: { gt: startTime },
+          },
+        });
 
-    if (!session) {
-      return {
-        success: false,
-        error: "You must be signed in to create a reservation. Please sign in or create an account to proceed.",
-      };
-    }
+        if (overlappingReservation) {
+          throw new Error(
+            `Table "${table.label}" was just booked by another diner for this time slot. Please choose another table or time.`
+          );
+        }
 
-    // 6. Create reservation record
-    const reservation = await prisma.reservation.create({
-      data: {
-        restaurantId,
-        tableId,
-        guestId: session.id,
-        startTime,
-        endTime,
-        guestCount,
-        guestName: cleanName,
-        guestPhone: cleanPhone,
-        specialRequests: specialRequests ? specialRequests.trim() : null,
-        status: "CONFIRMED",
-        qrCodeToken,
+        return await tx.reservation.create({
+          data: {
+            restaurantId,
+            tableId,
+            guestId: session.id,
+            startTime,
+            endTime,
+            guestCount,
+            guestName: cleanName,
+            guestPhone: cleanPhone,
+            specialRequests: specialRequests ? specialRequests.trim() : null,
+            status: "CONFIRMED",
+            qrCodeToken,
+          },
+        });
       },
-    });
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      }
+    );
 
     return {
       success: true,
