@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Store, ChevronDown, Search, ShieldCheck, Check } from "lucide-react";
+import { Store, ChevronDown, Search, ShieldCheck, Check, PlusCircle } from "lucide-react";
 
 export interface SwitcherVenue {
   id: string;
@@ -14,15 +14,19 @@ export interface SwitcherVenue {
 interface VenueSwitcherProps {
   currentRestaurantId: string;
   currentRestaurantName: string;
+  currentRestaurantCity?: string;
   venues: SwitcherVenue[];
   isAdmin?: boolean;
+  basePath?: string;
 }
 
 export default function VenueSwitcher({
   currentRestaurantId,
   currentRestaurantName,
+  currentRestaurantCity,
   venues,
   isAdmin = false,
+  basePath = "/host/dashboard",
 }: VenueSwitcherProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -49,7 +53,8 @@ export default function VenueSwitcher({
   const handleSelect = (id: string) => {
     setIsOpen(false);
     setSearch("");
-    router.push(`/host/dashboard?restaurantId=${id}`);
+    router.push(`${basePath}?restaurantId=${id}`);
+    router.refresh();
   };
 
   return (
@@ -61,7 +66,9 @@ export default function VenueSwitcher({
         className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-850 border border-neutral-800 hover:border-neutral-750 text-white text-xs font-bold transition-all shadow-sm group"
       >
         <Store className="w-3.5 h-3.5 text-tangerine-400 group-hover:scale-110 transition-transform" />
-        <span className="max-w-[160px] sm:max-w-[200px] truncate">{currentRestaurantName}</span>
+        <span className="max-w-[160px] sm:max-w-[200px] truncate">
+          {currentRestaurantName}{currentRestaurantCity ? ` (${currentRestaurantCity})` : ""}
+        </span>
         <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
 
@@ -119,19 +126,31 @@ export default function VenueSwitcher({
             )}
           </div>
 
-          {/* Admin shortcut if applicable */}
-          {isAdmin && (
+            {/* Host: Register another restaurant */}
             <div className="pt-2 border-t border-neutral-850">
               <Link
-                href="/admin"
+                href="/host/onboarding"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-tangerine-400 hover:text-tangerine-300 hover:bg-neutral-900 transition-colors"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-                <span>Return to Super Admin Panel</span>
+                <PlusCircle className="w-3.5 h-3.5 text-tangerine-400" />
+                <span>+ Register Another Restaurant</span>
               </Link>
             </div>
-          )}
+
+            {/* Admin shortcut if applicable */}
+            {isAdmin && (
+              <div className="pt-1 border-t border-neutral-850">
+                <Link
+                  href="/admin"
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-neutral-900 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Return to Super Admin Panel</span>
+                </Link>
+              </div>
+            )}
         </div>
       )}
     </div>

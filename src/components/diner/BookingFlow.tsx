@@ -1,10 +1,8 @@
-// let client to pick table for booking
-
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { createReservation } from "@/app/actions/booking";
+import { createReservation, getBookedTableIds } from "@/app/actions/booking";
 import { getCurrentUser } from "@/app/actions/auth";
 import AuthModal from "@/components/auth/AuthModal";
 import { 
@@ -15,7 +13,10 @@ import {
   Utensils, 
   AlertCircle, 
   ChevronRight,
-  Lock 
+  Lock,
+  LayoutGrid,
+  Check,
+  Sparkles
 } from "lucide-react";
 
 interface TableItem {
@@ -100,6 +101,10 @@ export default function BookingFlow({
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>(timeSlots[0] || "19:00");
   const [selectedTableId, setSelectedTableId] = useState<string>("");
 
+  // Live booked tables availability
+  const [bookedTableIds, setBookedTableIds] = useState<string[]>([]);
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+
   // Contact form states
   const [guestName, setGuestName] = useState(currentUser?.name || "");
   const [guestPhone, setGuestPhone] = useState(currentUser?.phone || "");
@@ -112,11 +117,94 @@ export default function BookingFlow({
   const [nameTouched, setNameTouched] = useState(false);
   const [phoneTouched, setPhoneTouched] = useState(false);
 
-  // Filter available tables in the active zone matching guest count
-  const activeZone = zones.find((z) => z.id === selectedZoneId);
-  const availableTables = activeZone?.tables.filter(
-    (t) => t.maxGuests >= guestCount && t.minGuests <= guestCount
-  ) || [];
+  // Active Zone & Tables belonging to the restaurant
+  const activeZone = zones.find((z) => z.id === selectedZoneId) || zones[0];
+  const tablesInZone = activeZone?.tables || [];
+
+  // Fetch live table availability for the selected restaurant, date, and slot with auto real-time sync
+  useEffect(() => {
+    let isCancelled = false;
+
+    const fetchAvailability = async (isBackground = false) => {
+      if (!isBackground) {
+        setIsCheckingAvailability(true);
+      }
+      try {
+        const res = await getBookedTableIds(restaurantId, selectedDate, selectedTimeSlot);
+        if (!isCancelled && res.success) {
+          setBookedTableIds((prev) => {
+            const prevKey = [...prev].sort().join(",");
+            const newKey = [...res.bookedTableIds].sort().join(",");
+            return prevKey === newKey ? prev : res.bookedTableIds;
+          });
+        }
+      } catch (err) {
+        console.error("Live availability query error:", err);
+      } finally {
+        if (!isCancelled && !isBackground) {
+          setIsCheckingAvailability(false);
+        }
+      }
+    };
+
+    // 1. Initial fetch on slot / date change
+    fetchAvailability(false);
+
+    // 2. Real-time background sync every 3 seconds for instant multi-guest updates
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchAvailability(true);
+      }
+    }, 3000);
+
+    // 3. Immediately re-sync when tab gains focus or becomes visible
+    const handleReSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        fetchAvailability(true);
+      }
+    };
+
+    window.addEventListener("focus", handleReSync);
+    document.addEventListener("visibilitychange", handleReSync);
+
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", handleReSync);
+      document.removeEventListener("visibilitychange", handleReSync);
+    };
+  }, [restaurantId, selectedDate, selectedTimeSlot]);
+
+  // Keep selected table valid or auto-suggest the best available table if none selected or if taken
+  useEffect(() => {
+    if (!activeZone) return;
+
+    const currentSelected = activeZone.tables.find((t) => t.id === selectedTableId);
+    const isCurrentBooked = currentSelected && bookedTableIds.includes(currentSelected.id);
+
+    // If no table selected, or previously selected table was just booked by another diner
+    if (!currentSelected || isCurrentBooked) {
+      // Find the first available table matching guest count
+      const bestMatch = activeZone.tables.find(
+        (t) => !bookedTableIds.includes(t.id) && t.maxGuests >= guestCount && t.minGuests <= guestCount
+      ) || activeZone.tables.find((t) => !bookedTableIds.includes(t.id));
+
+      if (bestMatch) {
+        setSelectedTableId(bestMatch.id);
+      } else {
+        setSelectedTableId("");
+      }
+
+      if (isCurrentBooked && currentSelected) {
+        setErrorMsg(
+          `Table "${currentSelected.label}" was just reserved by another diner. Your selection has been automatically updated.`
+        );
+      }
+    }
+  }, [selectedZoneId, bookedTableIds, guestCount, activeZone, selectedTableId]);
+
+  // Currently selected table details
+  const selectedTable = activeZone?.tables.find((t) => t.id === selectedTableId);
 
   // Validation functions
   const validateName = (val: string): string | null => {
@@ -155,7 +243,6 @@ export default function BookingFlow({
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Strip out all characters that are not digits or phone symbols (immediately prevents typing letters/strings)
     const sanitized = e.target.value.replace(/[^\d+\s().-]/g, "");
     setGuestPhone(sanitized);
     if (phoneTouched) {
@@ -200,18 +287,26 @@ export default function BookingFlow({
       return;
     }
 
-    // Auto-pick table if not manually chosen
-    const tableToBook = selectedTableId || availableTables[0]?.id;
+    if (!selectedTableId) {
+      setErrorMsg("Please select the specific table you want to book from the available tables list.");
+      return;
+    }
 
-    if (!tableToBook) {
-      setErrorMsg("No suitable table found for this party size in this zone. Please select another zone or party size.");
+    if (bookedTableIds.includes(selectedTableId)) {
+      setErrorMsg("The selected table has already been booked for this time. Please choose another table.");
+      return;
+    }
+
+    const tableItem = activeZone?.tables.find((t) => t.id === selectedTableId);
+    if (tableItem && guestCount > tableItem.maxGuests) {
+      setErrorMsg(`Table "${tableItem.label}" only accommodates up to ${tableItem.maxGuests} guests. Please select a larger table.`);
       return;
     }
 
     startTransition(async () => {
       const res = await createReservation({
         restaurantId,
-        tableId: tableToBook,
+        tableId: selectedTableId,
         date: selectedDate,
         timeSlot: selectedTimeSlot,
         guestCount,
@@ -229,16 +324,16 @@ export default function BookingFlow({
   };
 
   return (
-    <div className="rounded-3xl bg-neutral-900/80 border border-neutral-800 p-6 sm:p-8 space-y-8 shadow-2xl">
+    <div className="rounded-3xl bg-neutral-900/90 border border-neutral-800 p-6 sm:p-8 space-y-8 shadow-2xl backdrop-blur-xl">
       <div>
         <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2">
           <span>Reserve Your Table</span>
           <span className="px-2.5 py-0.5 rounded-full bg-tangerine-500/10 border border-tangerine-500/30 text-tangerine-400 text-xs font-semibold">
-            Instant Confirmation
+            Pick Your Table
           </span>
         </h2>
         <p className="text-xs text-neutral-400 mt-1">
-          Select dining atmosphere, party size, and arrival window. ({slotDurationMinutes} min reservation).
+          Choose your preferred dining zone, slot, and select the exact table you want. ({slotDurationMinutes} min dining window).
         </p>
       </div>
 
@@ -258,18 +353,19 @@ export default function BookingFlow({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {zones.map((zone) => {
             const isSelected = zone.id === selectedZoneId;
+            const availableCount = zone.tables.filter((t) => !bookedTableIds.includes(t.id)).length;
+
             return (
               <button
                 key={zone.id}
                 type="button"
                 onClick={() => {
                   setSelectedZoneId(zone.id);
-                  setSelectedTableId("");
                 }}
                 className={`p-4 rounded-2xl text-left border transition-all ${
                   isSelected
                     ? "bg-blue-600/10 border-blue-500 text-neutral-900 dark:text-white shadow-lg shadow-blue-500/10"
-                    : "bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:border-neutral-700"
+                    : "bg-neutral-950/60 border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700"
                 }`}
               >
                 <div className="font-bold text-sm text-white flex items-center justify-between">
@@ -281,8 +377,10 @@ export default function BookingFlow({
                     {zone.description}
                   </p>
                 )}
-                <div className="mt-2 text-[10px] font-semibold text-neutral-500">
-                  {zone.tables.length} tables available
+                <div className="mt-2 text-[10px] font-semibold text-neutral-400 flex items-center gap-1.5">
+                  <span className={availableCount > 0 ? "text-emerald-400" : "text-rose-400"}>
+                    {availableCount} of {zone.tables.length} tables open
+                  </span>
                 </div>
               </button>
             );
@@ -299,12 +397,12 @@ export default function BookingFlow({
             2. Party Size
           </label>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {[1, 2, 3, 4, 5, 6, 8].map((count) => (
+            {[1, 2, 3, 4, 5, 6, 8, 10].map((count) => (
               <button
                 key={count}
                 type="button"
                 onClick={() => setGuestCount(count)}
-                className={`w-10 h-10 rounded-xl text-xs font-bold transition-all ${
+                className={`w-10 h-10 rounded-xl text-xs font-bold transition-all flex-shrink-0 ${
                   guestCount === count
                     ? "bg-tangerine-500 text-black shadow-md shadow-tangerine-500/20 scale-105"
                     : "bg-neutral-950 border border-neutral-800 text-neutral-300 hover:border-neutral-700"
@@ -359,10 +457,155 @@ export default function BookingFlow({
         </div>
       </div>
 
-      {/* Step 4: Contact Details & Submit */}
+      {/* Step 4: Choose Desired Table (Interactive Table Picker) */}
+      <div className="space-y-4 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+            <LayoutGrid className="w-3.5 h-3.5 text-tangerine-400" />
+            <span>5. Pick Your Desired Table in {activeZone?.name || "Restaurant"}</span>
+          </label>
+          <div className="flex items-center gap-2">
+            {isCheckingAvailability ? (
+              <span className="text-[10px] text-neutral-400 animate-pulse flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-tangerine-400 animate-ping" />
+                Checking live tables...
+              </span>
+            ) : (
+              <span className="text-[10px] text-neutral-400 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-emerald-400 font-semibold">Live Sync</span>
+                <span className="text-neutral-600">•</span>
+                <span>
+                  {tablesInZone.filter((t) => !bookedTableIds.includes(t.id)).length} of {tablesInZone.length} tables open
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Selected Table Highlight Callout */}
+        {selectedTable && (
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-tangerine-500/10 via-neutral-950 to-neutral-950 border border-tangerine-500/30 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-tangerine-500/20 border border-tangerine-500/40 flex-shrink-0 flex items-center justify-center text-tangerine-400">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white flex items-center gap-1.5 truncate">
+                  <span>Selected: {selectedTable.label}</span>
+                  <span className="text-[10px] font-medium text-neutral-400">({activeZone?.name})</span>
+                </div>
+                <p className="text-[11px] text-neutral-400 truncate">
+                  Capacity: {selectedTable.minGuests}–{selectedTable.maxGuests} guests • Ready for your reservation
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-tangerine-500 text-black text-[10px] font-extrabold uppercase tracking-wider shadow-sm shadow-tangerine-500/30 flex-shrink-0">
+              Your Choice
+            </span>
+          </div>
+        )}
+
+        {/* Table Cards Grid */}
+        {tablesInZone.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-neutral-950/60 border border-neutral-800 text-center space-y-1">
+            <p className="text-xs font-semibold text-neutral-300">No tables configured in this zone yet.</p>
+            <p className="text-[11px] text-neutral-500">Please choose another dining zone above.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {tablesInZone.map((table) => {
+              const isBooked = bookedTableIds.includes(table.id);
+              const isSelected = selectedTableId === table.id;
+              const isTooSmall = guestCount > table.maxGuests;
+              const isTooBig = guestCount < table.minGuests;
+              const fitsParty = !isTooSmall && !isTooBig;
+
+              return (
+                <button
+                  key={table.id}
+                  type="button"
+                  disabled={isBooked}
+                  onClick={() => {
+                    setSelectedTableId(table.id);
+                    setErrorMsg(null);
+                  }}
+                  className={`p-4 rounded-2xl text-left border transition-all relative overflow-hidden group flex flex-col justify-between min-h-[105px] ${
+                    isBooked
+                      ? "opacity-40 cursor-not-allowed bg-neutral-950/40 border-neutral-800/80 text-neutral-500"
+                      : isSelected
+                      ? "bg-gradient-to-br from-tangerine-500/15 to-neutral-900 border-tangerine-500 text-white shadow-xl shadow-tangerine-500/15 ring-2 ring-tangerine-500/40 scale-[1.01]"
+                      : "bg-neutral-950/70 border-neutral-800 text-neutral-300 hover:border-neutral-700 hover:bg-neutral-900/60"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2 w-full">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-8 h-8 rounded-xl flex-shrink-0 flex items-center justify-center text-xs font-black transition-transform group-hover:scale-105 ${
+                        isSelected
+                          ? "bg-tangerine-500 text-black font-extrabold shadow-md shadow-tangerine-500/30"
+                          : isBooked
+                          ? "bg-neutral-800 text-neutral-500"
+                          : "bg-neutral-900 text-neutral-200 border border-neutral-800 group-hover:border-neutral-700"
+                      }`}>
+                        {table.label.replace(/[^0-9]/g, "") || table.label.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-xs text-white truncate leading-tight">
+                          {table.label}
+                        </div>
+                        <span className="text-[11px] text-neutral-400 block leading-tight font-medium mt-0.5">
+                          Seats {table.minGuests}–{table.maxGuests}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Status Badges */}
+                    <div className="flex-shrink-0">
+                      {isBooked ? (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
+                          <Lock className="w-2.5 h-2.5" /> Booked
+                        </span>
+                      ) : isSelected ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-tangerine-500 text-black text-[10px] font-black flex items-center gap-1 shadow-sm whitespace-nowrap">
+                          <Check className="w-3 h-3 stroke-[3]" /> Selected
+                        </span>
+                      ) : fitsParty ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-semibold whitespace-nowrap">
+                          Ideal Fit
+                        </span>
+                      ) : isTooSmall ? (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-semibold whitespace-nowrap">
+                          Max {table.maxGuests}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-neutral-800/80 flex items-center justify-between text-[11px] gap-2 w-full mt-auto">
+                    <span className="text-neutral-400 text-[10px] truncate">
+                      {activeZone.name}
+                    </span>
+                    {!isBooked && (
+                      <span className={`text-[10px] font-semibold flex-shrink-0 transition-colors ${
+                        isSelected ? "text-tangerine-400 font-bold" : "text-neutral-500 group-hover:text-neutral-300"
+                      }`}>
+                        {isSelected ? "Selected Table" : "Tap to Select"}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Step 5: Contact Details & Submit */}
       <form onSubmit={handleBooking} noValidate className="pt-4 border-t border-neutral-800 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">Contact & Notes</h3>
+          <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+            <span>Contact & Reservation Notes</span>
+          </h3>
           <span className="text-[10px] text-neutral-500">* Required fields</span>
         </div>
         
@@ -458,7 +701,7 @@ export default function BookingFlow({
             type="text"
             value={specialRequests}
             onChange={(e) => setSpecialRequests(e.target.value)}
-            placeholder="Birthday celebration, quiet corner booth, high chair..."
+            placeholder="Birthday celebration, quiet corner, high chair..."
             className="w-full px-4 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-neutral-100 text-xs focus:outline-none focus:border-blue-500"
           />
         </div>
@@ -480,15 +723,15 @@ export default function BookingFlow({
           }`}
         >
           {isPending ? (
-            <span>Securing Your Table...</span>
+            <span>Securing {selectedTable ? selectedTable.label : "Your Table"}...</span>
           ) : !user ? (
             <>
               <Lock className="w-4 h-4" />
-              <span>Sign In to Complete Reservation</span>
+              <span>Sign In to Reserve {selectedTable ? selectedTable.label : "Table"}</span>
             </>
           ) : (
             <>
-              <span>Confirm Instant Reservation</span>
+              <span>Confirm Reservation for {selectedTable ? selectedTable.label : "Selected Table"}</span>
               <ChevronRight className="w-4 h-4 font-black" />
             </>
           )}

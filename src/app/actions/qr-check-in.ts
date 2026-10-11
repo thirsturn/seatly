@@ -21,16 +21,10 @@ export interface CheckInResult {
 export async function verifyAndCheckInToken(token: string): Promise<CheckInResult> {
   try {
     const session = await getSession();
-    if (session?.role === "ADMIN") {
+    if (!session || (session.role !== "HOST" && session.role !== "MANAGER" && session.role !== "ADMIN")) {
       return {
         success: false,
-        error: "Admins cannot check in diner passes. This operational task is strictly reserved for Restaurant Hosts.",
-      };
-    }
-    if (!session || session.role !== "HOST") {
-      return {
-        success: false,
-        error: "Unauthorized: Only Restaurant Hosts can scan and check in diner passes.",
+        error: "Unauthorized: Only Restaurant Managers and Hosts can scan and check in diner passes.",
       };
     }
 

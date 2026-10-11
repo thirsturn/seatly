@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
+import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { verifyAndCheckInToken, CheckInResult } from "@/app/actions/qr-check-in";
 import { 
   Camera, 
@@ -32,6 +32,20 @@ export default function QRScannerModal({
   // Camera video ref
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+
+  // Token verification trigger
+  const handleVerify = useCallback((token: string) => {
+    setErrorMsg(null);
+    startTransition(async () => {
+      const res = await verifyAndCheckInToken(token);
+      if (res.success && res.reservation) {
+        setSuccessData(res.reservation);
+        onCheckInSuccess(res.reservation);
+      } else {
+        setErrorMsg(res.error || "Verification failed.");
+      }
+    });
+  }, [onCheckInSuccess]);
 
   // 1. Initialize Camera when in "camera" mode
   useEffect(() => {
@@ -87,21 +101,7 @@ export default function QRScannerModal({
       }
       setCameraActive(false);
     };
-  }, [isOpen, mode]);
-
-  // 2. Token verification trigger
-  const handleVerify = (token: string) => {
-    setErrorMsg(null);
-    startTransition(async () => {
-      const res = await verifyAndCheckInToken(token);
-      if (res.success && res.reservation) {
-        setSuccessData(res.reservation);
-        onCheckInSuccess(res.reservation);
-      } else {
-        setErrorMsg(res.error || "Verification failed.");
-      }
-    });
-  };
+  }, [isOpen, mode, handleVerify]);
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();

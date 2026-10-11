@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Clock, ArrowLeft, Sparkles } from "lucide-react";
+import { parseVibes, AVAILABLE_VIBES } from "@/lib/vibes";
 
 interface VenuePageProps {
   params: Promise<{
@@ -26,6 +27,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
         include: {
           tables: {
             where: { isActive: true },
+            orderBy: { label: "asc" },
           },
         },
       },
@@ -99,7 +101,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
           {/* Left: Venue Bio & Details (7 cols) */}
           <div className="lg:col-span-7 space-y-6">
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">
                   {venue.cuisine}
                 </span>
@@ -109,6 +111,20 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
                     Featured
                   </span>
                 )}
+                {parseVibes(venue.vibes).map((vibeId) => {
+                  const vibeDef = AVAILABLE_VIBES.find((v) => v.id === vibeId);
+                  if (!vibeDef) return null;
+                  const Icon = vibeDef.icon;
+                  return (
+                    <span
+                      key={vibeId}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tangerine-500/10 border border-tangerine-500/25 text-tangerine-300 text-xs font-semibold"
+                    >
+                      <Icon className="w-3 h-3 text-tangerine-400" />
+                      <span>{vibeDef.label}</span>
+                    </span>
+                  );
+                })}
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">

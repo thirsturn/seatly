@@ -5,6 +5,11 @@ import VibeFilterBar from "@/components/diner/VibeFilterBar";
 import VenueCard from "@/components/diner/VenueCard";
 import Link from "next/link";
 import { Sparkles, UtensilsCrossed } from "lucide-react";
+import { AVAILABLE_VIBES, getVibeKeywords } from "@/lib/vibes";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
+
+export const dynamic = "force-dynamic";
 
 interface PageProps {
   searchParams: Promise<{
@@ -14,32 +19,53 @@ interface PageProps {
 }
 
 export default async function HomePage({ searchParams }: PageProps) {
+  // Only accessible to guest roles or unauthenticated users
+  const session = await getSession();
+  if (session) {
+    if (session.role === "HOST") {
+      redirect("/host/dashboard");
+    } else if (session.role === "ADMIN") {
+      redirect("/admin");
+    } else if (session.role === "MANAGER") {
+      redirect("/manager/dashboard");
+    }
+  }
+
   const resolvedParams = await searchParams;
-  const vibe = resolvedParams.vibe || "all";
-  const query = resolvedParams.q || "";
+  // Strictly sanitize query inputs
+  const rawVibe = typeof resolvedParams.vibe === "string" ? resolvedParams.vibe.trim().slice(0, 50).toLowerCase() : "all";
+  const rawQuery = typeof resolvedParams.q === "string" ? resolvedParams.q.trim().slice(0, 100) : "";
+  const vibe = rawVibe || "all";
+  const query = rawQuery;
 
   // 1. Build dynamic Prisma filter query
   const andConditions: Prisma.RestaurantWhereInput[] = [];
 
-  // Search by text query across name, cuisine, description, city
-  if (query.trim()) {
+  // Search by text query across name, cuisine, description, city, and vibes (case-insensitive)
+  if (query) {
     andConditions.push({
       OR: [
-        { name: { contains: query } },
-        { cuisine: { contains: query } },
-        { city: { contains: query } },
-        { description: { contains: query } },
+        { name: { contains: query, mode: "insensitive" } },
+        { cuisine: { contains: query, mode: "insensitive" } },
+        { city: { contains: query, mode: "insensitive" } },
+        { description: { contains: query, mode: "insensitive" } },
+        { vibes: { contains: query, mode: "insensitive" } },
       ],
     });
   }
 
-  // Filter by vibe in description, cuisine, or zone name
+  // Filter by vibe in explicit vibes column or associated keywords (case-insensitive)
   if (vibe !== "all") {
+    const keywords = getVibeKeywords(vibe);
     andConditions.push({
       OR: [
-        { description: { contains: vibe } },
-        { cuisine: { contains: vibe } },
-        { zones: { some: { name: { contains: vibe } } } },
+        { vibes: { contains: `"${vibe}"` } },
+        { vibes: { contains: vibe, mode: "insensitive" as const } },
+        ...keywords.flatMap((kw) => [
+          { cuisine: { contains: kw, mode: "insensitive" as const } },
+          { description: { contains: kw, mode: "insensitive" as const } },
+          { zones: { some: { name: { contains: kw, mode: "insensitive" as const } } } },
+        ]),
       ],
     });
   }
@@ -110,7 +136,9 @@ export default async function HomePage({ searchParams }: PageProps) {
         <div className="flex items-center justify-between border-b border-neutral-800/80 pb-4">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold text-white tracking-tight">
-              {vibe !== "all" ? `${vibe.charAt(0).toUpperCase() + vibe.slice(1)} Spots` : "Popular Venues"}
+              {vibe !== "all" 
+                ? `${AVAILABLE_VIBES.find((v) => v.id === vibe)?.label || vibe.charAt(0).toUpperCase() + vibe.slice(1)} Spots` 
+                : "Popular Venues"}
             </h2>
             <span className="px-2.5 py-0.5 rounded-full bg-neutral-900 border border-neutral-800 text-xs font-semibold text-neutral-400">
               {venues.length}

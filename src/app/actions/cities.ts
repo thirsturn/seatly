@@ -38,7 +38,7 @@ export interface SearchSuggestionsResult {
 }
 
 export async function getSearchSuggestions(query: string): Promise<SearchSuggestionsResult> {
-  const q = query.trim().toLowerCase();
+  const q = (query || "").trim().slice(0, 100).toLowerCase();
   if (!q) {
     return { cities: [], cuisines: [], venues: [] };
   }
@@ -46,7 +46,7 @@ export async function getSearchSuggestions(query: string): Promise<SearchSuggest
   try {
     const venues = await prisma.restaurant.findMany({
       where: { status: "APPROVED" },
-      select: { id: true, name: true, city: true, cuisine: true, slug: true },
+      select: { id: true, name: true, city: true, cuisine: true, slug: true, vibes: true },
     });
 
     const matchingCitiesMap: Record<string, number> = {};
@@ -62,9 +62,17 @@ export async function getSearchSuggestions(query: string): Promise<SearchSuggest
       if (v.cuisine && v.cuisine.toLowerCase().includes(q)) {
         matchingCuisines.add(v.cuisine);
       }
-      // Check venue name
-      if (v.name && v.name.toLowerCase().includes(q)) {
-        matchingVenues.push(v);
+      // Check venue name or vibes
+      const matchesName = v.name && v.name.toLowerCase().includes(q);
+      const matchesVibes = v.vibes && v.vibes.toLowerCase().includes(q);
+      if (matchesName || matchesVibes) {
+        matchingVenues.push({
+          id: v.id,
+          name: v.name,
+          city: v.city,
+          cuisine: v.cuisine,
+          slug: v.slug,
+        });
       }
     }
 
