@@ -26,6 +26,8 @@ export default async function HomePage({ searchParams }: PageProps) {
       redirect("/host/dashboard");
     } else if (session.role === "ADMIN") {
       redirect("/admin");
+    } else if (session.role === "MANAGER") {
+      redirect("/manager/dashboard");
     }
   }
 

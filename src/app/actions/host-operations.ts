@@ -321,3 +321,79 @@ export async function updateManagerPassword(newPassword: string) {
     return { success: false, error: message };
   }
 }
+
+// 5. Live Floor Polling Action for Host/Manager
+export async function getLiveFloorStatus(restaurantId: string) {
+  try {
+    await verifyVenueOperator(restaurantId);
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      include: {
+        zones: {
+          include: {
+            tables: {
+              where: { isActive: true },
+            },
+          },
+        },
+        reservations: {
+          where: {
+            status: { in: ["CONFIRMED", "SEATED"] },
+          },
+          orderBy: {
+            startTime: "asc",
+          },
+        },
+      },
+    });
+
+    if (!restaurant) {
+      return { success: false, error: "Restaurant not found." };
+    }
+
+    const tablesWithStatus = [];
+
+    for (const zone of restaurant.zones) {
+      for (const table of zone.tables) {
+        const activeRes = restaurant.reservations.find(
+          (r) => r.tableId === table.id && (r.status === "CONFIRMED" || r.status === "SEATED")
+        );
+
+        let status: "VACANT" | "RESERVED" | "SEATED" = "VACANT";
+        if (activeRes) {
+          if (activeRes.status === "SEATED") {
+            status = "SEATED";
+          } else if (activeRes.status === "CONFIRMED") {
+            status = "RESERVED";
+          }
+        }
+
+        tablesWithStatus.push({
+          id: table.id,
+          label: table.label,
+          minGuests: table.minGuests,
+          maxGuests: table.maxGuests,
+          zoneId: zone.id,
+          zoneName: zone.name,
+          status,
+          activeReservation: activeRes
+            ? {
+                id: activeRes.id,
+                guestName: activeRes.guestName,
+                guestCount: activeRes.guestCount,
+                startTime: activeRes.startTime,
+                endTime: activeRes.endTime,
+                specialRequests: activeRes.specialRequests,
+              }
+            : undefined,
+        });
+      }
+    }
+
+    return { success: true, tables: tablesWithStatus };
+  } catch (err: unknown) {
+    console.error("Live floor status error:", err);
+    return { success: false, error: "Failed to fetch live floor status." };
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { seatGuest, clearTable, seatWalkIn } from "@/app/actions/host-operations";
+import { useState, useTransition, useEffect } from "react";
+import { seatGuest, clearTable, seatWalkIn, getLiveFloorStatus } from "@/app/actions/host-operations";
 import QRScannerModal from "@/components/host/QRScannerModal";
 import { 
   Users, 
@@ -48,6 +48,48 @@ export default function LiveFloorMatrix({
   const [selectedZone, setSelectedZone] = useState<string>("all");
   const [isPending, startTransition] = useTransition();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  // Background real-time polling to reflect newly booked/seated tables live
+  useEffect(() => {
+    let isCancelled = false;
+
+    const pollFloor = async () => {
+      try {
+        const res = await getLiveFloorStatus(restaurantId);
+        if (!isCancelled && res.success && res.tables) {
+          setTables((prev) => {
+            const prevStr = JSON.stringify(prev);
+            const nextStr = JSON.stringify(res.tables);
+            return prevStr === nextStr ? prev : (res.tables as TableWithStatus[]);
+          });
+        }
+      } catch (err) {
+        console.error("Live floor polling error:", err);
+      }
+    };
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        pollFloor();
+      }
+    }, 4000);
+
+    const handleFocus = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        pollFloor();
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleFocus);
+
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleFocus);
+    };
+  }, [restaurantId]);
 
   // Walk-in modal state
   const [walkInModalTable, setWalkInModalTable] = useState<TableWithStatus | null>(null);
