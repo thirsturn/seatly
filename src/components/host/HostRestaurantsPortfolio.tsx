@@ -19,9 +19,7 @@ import {
   Trash2,
   PlusCircle,
   SlidersHorizontal,
-  ExternalLink,
   Layers,
-  Users,
   Ticket
 } from "lucide-react";
 

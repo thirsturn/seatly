@@ -60,6 +60,7 @@ export default function LocationBadge({ className = "", isMobile = false }: Loca
     getAvailableCities().then((cities) => {
       setAvailableCities(cities);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 2. Click outside listener to close dropdown

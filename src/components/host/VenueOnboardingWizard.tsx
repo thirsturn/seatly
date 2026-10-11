@@ -14,7 +14,6 @@ import {
   ArrowRight, 
   ArrowLeft, 
   Sparkles,
-  ShieldCheck,
   LayoutGrid,
   Upload,
   X,
@@ -25,8 +24,7 @@ import {
   Trash2,
   Users,
   ChevronDown,
-  ChevronUp,
-  UtensilsCrossed
+  ChevronUp
 } from "lucide-react";
 import { AVAILABLE_VIBES, MAX_VIBES_PER_RESTAURANT } from "@/lib/vibes";
 

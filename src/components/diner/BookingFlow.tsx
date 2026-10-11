@@ -16,8 +16,7 @@ import {
   Lock,
   LayoutGrid,
   Check,
-  Sparkles,
-  Info
+  Sparkles
 } from "lucide-react";
 
 interface TableItem {

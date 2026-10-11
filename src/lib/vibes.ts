@@ -1,5 +1,4 @@
 import { 
-  Sparkles, 
   Laptop, 
   Coffee, 
   Wine, 

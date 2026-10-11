@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateManagerPassword } from "@/app/actions/host-operations";
-import { KeyRound, CheckCircle2, AlertCircle, X, ShieldAlert } from "lucide-react";
+import { KeyRound, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface ManagerPasswordBannerProps {
   initialMustChange: boolean;

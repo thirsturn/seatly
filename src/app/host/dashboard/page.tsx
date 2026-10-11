@@ -10,8 +10,7 @@ import {
   ShieldCheck, 
   Ticket, 
   Users, 
-  Layers, 
-  Sparkles 
+  Layers
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";

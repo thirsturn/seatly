@@ -56,7 +56,7 @@ export async function createVenueOnboarding(input: OnboardingInput) {
     }
 
     // Ensure user has or is granted HOST role
-    let ownerId = session.id;
+    const ownerId = session.id;
     if (session.role === "GUEST") {
       await prisma.user.update({
         where: { id: session.id },

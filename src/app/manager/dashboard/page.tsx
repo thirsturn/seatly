@@ -4,16 +4,11 @@ import LiveFloorMatrix, { TableWithStatus } from "@/components/host/liveFloorMat
 import ManagerPasswordBanner from "@/components/manager/ManagerPasswordBanner";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { 
   Store, 
-  Clock, 
-  Users, 
   MapPin, 
   ShieldCheck, 
-  UtensilsCrossed, 
   Layers, 
-  Ticket,
   CalendarDays,
   PhoneCall
 } from "lucide-react";
@@ -156,12 +151,9 @@ export default async function ManagerDashboardPage({ searchParams }: ManagerDash
     }
   }
 
-  // 6. Partition reservations into Active/Upcoming and Past
+  // 6. Partition reservations into Active/Upcoming
   const activeReservations = restaurant.reservations.filter(
     (r) => r.status === "CONFIRMED" || r.status === "SEATED"
-  );
-  const completedReservations = restaurant.reservations.filter(
-    (r) => r.status === "COMPLETED"
   );
 
   return (
