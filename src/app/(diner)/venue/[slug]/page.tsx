@@ -27,6 +27,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
         include: {
           tables: {
             where: { isActive: true },
+            orderBy: { label: "asc" },
           },
         },
       },
