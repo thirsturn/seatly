@@ -15,6 +15,52 @@ export interface BookingInput {
   specialRequests?: string;
 }
 
+export async function getBookedTableIds(
+  restaurantId: string,
+  date: string,
+  timeSlot: string
+): Promise<{ success: boolean; bookedTableIds: string[]; error?: string }> {
+  try {
+    if (!restaurantId || !date || !timeSlot) {
+      return { success: true, bookedTableIds: [] };
+    }
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { slotDurationMinutes: true },
+    });
+
+    if (!restaurant) {
+      return { success: false, error: "Venue not found.", bookedTableIds: [] };
+    }
+
+    const startTime = new Date(`${date}T${timeSlot}:00`);
+    if (isNaN(startTime.getTime())) {
+      return { success: true, bookedTableIds: [] };
+    }
+    const durationMinutes = restaurant.slotDurationMinutes || 90;
+    const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
+
+    const overlappingReservations = await prisma.reservation.findMany({
+      where: {
+        restaurantId,
+        status: { in: ["CONFIRMED", "SEATED"] },
+        startTime: { lt: endTime },
+        endTime: { gt: startTime },
+      },
+      select: {
+        tableId: true,
+      },
+    });
+
+    const bookedTableIds = Array.from(new Set(overlappingReservations.map((r) => r.tableId)));
+    return { success: true, bookedTableIds };
+  } catch (err: unknown) {
+    console.error("Availability error:", err);
+    return { success: false, bookedTableIds: [] };
+  }
+}
+
 export async function createReservation(input: BookingInput) {
   try {
     const { restaurantId, tableId, date, timeSlot, guestCount, guestName, guestPhone, specialRequests } = input;
@@ -66,12 +112,38 @@ export async function createReservation(input: BookingInput) {
       return { success: false, error: "Venue not found." };
     }
 
-    // 2. Calculate startTime and endTime
+    // 2. Validate that the table strictly belongs to this restaurant and is active
+    const table = await prisma.tableItem.findFirst({
+      where: {
+        id: tableId,
+        restaurantId: restaurantId,
+        isActive: true,
+      },
+      include: {
+        zone: true,
+      },
+    });
+
+    if (!table) {
+      return {
+        success: false,
+        error: "The chosen table does not belong to this restaurant or is currently inactive.",
+      };
+    }
+
+    if (guestCount > table.maxGuests) {
+      return {
+        success: false,
+        error: `Selected table "${table.label}" can hold up to ${table.maxGuests} guests (you requested ${guestCount}). Please pick a larger table.`,
+      };
+    }
+
+    // 3. Calculate startTime and endTime
     const startTime = new Date(`${date}T${timeSlot}:00`);
     const durationMinutes = restaurant.slotDurationMinutes || 90;
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
 
-    // 3. Atomic Double-Booking Prevention Check
+    // 4. Atomic Double-Booking Prevention Check
     const overlappingReservation = await prisma.reservation.findFirst({
       where: {
         tableId: tableId,
@@ -84,11 +156,11 @@ export async function createReservation(input: BookingInput) {
     if (overlappingReservation) {
       return {
         success: false,
-        error: "This table was just booked by another diner for this time. Please choose another table or time.",
+        error: `Table "${table.label}" was just booked by another diner for this time slot. Please choose another table or time.`,
       };
     }
 
-    // 4. Generate cryptographically secure QR token
+    // 5. Generate cryptographically secure QR token
     const qrCodeToken = `SEAT-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
 
     // Enforce authentication: user must have an account to create a reservation
@@ -102,7 +174,7 @@ export async function createReservation(input: BookingInput) {
       };
     }
 
-    // 5. Create reservation record
+    // 6. Create reservation record
     const reservation = await prisma.reservation.create({
       data: {
         restaurantId,
@@ -111,9 +183,9 @@ export async function createReservation(input: BookingInput) {
         startTime,
         endTime,
         guestCount,
-        guestName,
-        guestPhone,
-        specialRequests: specialRequests || null,
+        guestName: cleanName,
+        guestPhone: cleanPhone,
+        specialRequests: specialRequests ? specialRequests.trim() : null,
         status: "CONFIRMED",
         qrCodeToken,
       },

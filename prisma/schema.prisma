@@ -12,14 +12,16 @@ model User {
   email        String        @unique
   name         String
   passwordHash String?
-  role         String        @default("GUEST") // GUEST | HOST | ADMIN
+  role         String        @default("GUEST") // GUEST | HOST | ADMIN | MANAGER
   phone        String?
   avatarUrl    String?
   status       String        @default("ACTIVE") // ACTIVE | SUSPENDED
+  mustChangePassword Boolean @default(false) // for manager's on first login
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   restaurants  Restaurant[]  @relation("HostRestaurants")
+  managedRestaurant Restaurant? @relation("RestaurantManager") // for manager 
   reservations Reservation[]
 
   @@map("users")
@@ -40,6 +42,8 @@ model Restaurant {
   id                  String        @id @default(cuid())
   ownerId             String
   owner               User          @relation("HostRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
+  managerId           String?       @unique
+  manager             User?         @relation("RestaurantManager", fields: [managerId], references: [id], onDelete: SetNull)
   name                String
   slug                String        @unique
   description         String
@@ -47,6 +51,7 @@ model Restaurant {
   city                String
   address             String
   photos              String        @default("[]") // JSON string array of image URLs
+  vibes               String        @default("[]") // JSON string array of vibe IDs e.g. ["coffee", "patio"]
   openingHours        String        @default("[]") // JSON string array of daily shifts
   slotDurationMinutes Int           @default(90)
   status              String        @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED

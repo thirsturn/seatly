@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin, Clock, Sparkles, Utensils } from "lucide-react";
+import { parseVibes, AVAILABLE_VIBES } from "@/lib/vibes";
 
 export interface VenueCardProps {
   venue: {
@@ -12,6 +13,7 @@ export interface VenueCardProps {
     city: string;
     address: string;
     photos: string; // JSON string array from Prisma
+    vibes?: string; // JSON string array from Prisma
     slotDurationMinutes: number;
     isFeatured: boolean;
     zones?: Array<{
@@ -34,6 +36,9 @@ export default function VenueCard({ venue }: VenueCardProps) {
   const coverPhoto =
     parsedPhotos[0] ||
     "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80";
+
+  // Parse vibes safely from JSON string
+  const venueVibes = parseVibes(venue.vibes);
 
   return (
     <div className="group relative flex flex-col rounded-3xl bg-neutral-900/60 border border-neutral-800 overflow-hidden hover:border-blue-500/40 transition-all duration-300 hover:shadow-2xl hover:shadow-blue-500/10 hover:-translate-y-1">
@@ -86,6 +91,26 @@ export default function VenueCard({ venue }: VenueCardProps) {
           <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
             {venue.description}
           </p>
+
+          {/* Vibe Preview Chips */}
+          {venueVibes.length > 0 && (
+            <div className="pt-1.5 flex flex-wrap gap-1.5 items-center">
+              {venueVibes.map((vibeId) => {
+                const vibeDef = AVAILABLE_VIBES.find((v) => v.id === vibeId);
+                if (!vibeDef) return null;
+                const Icon = vibeDef.icon;
+                return (
+                  <span
+                    key={vibeId}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-tangerine-500/10 border border-tangerine-500/20 text-[10px] font-semibold text-tangerine-300"
+                  >
+                    <Icon className="w-2.5 h-2.5 text-tangerine-400" />
+                    <span>{vibeDef.label}</span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
 
           {/* Seating Zones Preview Chips */}
           {venue.zones && venue.zones.length > 0 && (

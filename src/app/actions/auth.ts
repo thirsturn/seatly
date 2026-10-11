@@ -34,6 +34,7 @@ export interface RegisterInput {
 function getRoleRedirect(role: string): string {
   if (role === "ADMIN") return "/admin";
   if (role === "HOST") return "/host/dashboard";
+  if (role === "MANAGER") return "/manager/dashboard";
   return "/";
 }
 
@@ -98,8 +99,9 @@ export async function loginUser(input: LoginInput) {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role as "GUEST" | "HOST" | "ADMIN",
+      role: user.role as "GUEST" | "HOST" | "ADMIN" | "MANAGER",
       status: user.status,
+      mustChangePassword: Boolean((user as { mustChangePassword?: boolean }).mustChangePassword),
     };
 
     await createSession(sessionPayload);

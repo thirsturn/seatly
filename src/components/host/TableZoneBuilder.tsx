@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { 
   createZone, 
   deleteZone, 
@@ -38,6 +38,11 @@ interface TableZoneBuilderProps {
 export default function TableZoneBuilder({ restaurantId, initialZones }: TableZoneBuilderProps) {
   const [zones, setZones] = useState<ZoneWithTables[]>(initialZones);
   const [isPending, startTransition] = useTransition();
+
+  // Reset zones whenever switching restaurants or props update
+  useEffect(() => {
+    setZones(initialZones);
+  }, [restaurantId, initialZones]);
 
   // Modals state
   const [isZoneModalOpen, setIsZoneModalOpen] = useState(false);
