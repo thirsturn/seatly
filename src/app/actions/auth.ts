@@ -12,6 +12,7 @@ import {
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { Resend } from "resend";
+import { loginRateLimiter, passwordResetRateLimiter } from "@/lib/rate-limit";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -48,12 +49,21 @@ export async function loginUser(input: LoginInput) {
       return { success: false, error: "Please enter your email or mobile number, and password." };
     }
 
+    const cleanKey = rawIdentifier.toLowerCase();
+    const rateCheck = loginRateLimiter.check(cleanKey);
+    if (!rateCheck.allowed) {
+      return {
+        success: false,
+        error: `Too many failed login attempts. Please wait ${rateCheck.retryAfterSeconds} seconds before trying again.`,
+      };
+    }
+
     const isEmail = rawIdentifier.includes("@");
     let user = null;
 
     if (isEmail) {
       user = await prisma.user.findUnique({
-        where: { email: rawIdentifier.toLowerCase() },
+        where: { email: cleanKey },
       });
     } else {
       const cleanDigits = rawIdentifier.replace(/\D/g, "");
@@ -72,6 +82,7 @@ export async function loginUser(input: LoginInput) {
     }
 
     if (!user || !user.passwordHash) {
+      loginRateLimiter.recordAttempt(cleanKey);
       return {
         success: false,
         error: isEmail
@@ -89,11 +100,15 @@ export async function loginUser(input: LoginInput) {
 
     const isValid = await verifyPassword(password, user.passwordHash);
     if (!isValid) {
+      loginRateLimiter.recordAttempt(cleanKey);
       return {
         success: false,
         error: "Invalid email or password. Please try again.",
       };
     }
+
+    // Reset rate limiter on successful authentication
+    loginRateLimiter.reset(cleanKey);
 
     const sessionPayload: SessionPayload = {
       id: user.id,
@@ -244,6 +259,16 @@ function hashToken(token: string) {
 export async function requestPasswordReset(email: string) {
   try {
     const cleanEmail = email.trim().toLowerCase();
+
+    const rateCheck = passwordResetRateLimiter.check(cleanEmail);
+    if (!rateCheck.allowed) {
+      return {
+        success: false,
+        error: `Too many password reset requests. Please wait ${rateCheck.retryAfterSeconds} seconds before requesting another reset link.`,
+      };
+    }
+    passwordResetRateLimiter.recordAttempt(cleanEmail);
+
     const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
     // Important: Always return success even if user not found to prevent account enumeration
     if (!user) {
