@@ -3,6 +3,7 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import { getSession } from "@/lib/auth";
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -19,6 +20,11 @@ export async function uploadVenueImages(formData: FormData): Promise<{
   error?: string;
 }> {
   try {
+    const session = await getSession();
+    if (!session || (session.role !== "HOST" && session.role !== "ADMIN")) {
+      return { success: false, error: "Unauthorized: Only hosts and administrators can upload venue images." };
+    }
+
     const files = formData.getAll("files") as File[];
 
     if (!files || files.length === 0) {

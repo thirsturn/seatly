@@ -50,7 +50,28 @@ export async function verifyAndCheckInToken(token: string): Promise<CheckInResul
       return { success: false, error: `Invalid QR token: "${cleanToken}". No reservation found.` };
     }
 
-    // 2. Handle already seated or cancelled states
+    // 2. Tenant isolation: Host or Manager must manage the reservation's venue
+    if (session.role !== "ADMIN") {
+      const isAuthorizedVenue = await prisma.restaurant.findFirst({
+        where: {
+          id: reservation.restaurantId,
+          OR: [
+            { ownerId: session.id },
+            { managerId: session.id },
+          ],
+        },
+        select: { id: true },
+      });
+
+      if (!isAuthorizedVenue) {
+        return {
+          success: false,
+          error: "Unauthorized: You do not manage the restaurant associated with this diner reservation.",
+        };
+      }
+    }
+
+    // 3. Handle already seated or cancelled states
     if (reservation.status === "SEATED") {
       return {
         success: false,
