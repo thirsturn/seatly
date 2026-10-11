@@ -58,14 +58,19 @@ export default function QRCodePass({ reservation, isHero = false }: QRCodePassPr
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: "UTC",
   });
 
-  const formattedTime = `${startDate.toLocaleTimeString([], {
+  const formattedTime = `${startDate.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
-  })} – ${endDate.toLocaleTimeString([], {
+    hour12: true,
+    timeZone: "UTC",
+  })} – ${endDate.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
   })}`;
 
   // 1. PWA Offline Caching into localStorage
