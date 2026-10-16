@@ -23,8 +23,26 @@ model User {
   restaurants  Restaurant[]  @relation("HostRestaurants")
   managedRestaurant Restaurant? @relation("RestaurantManager") // for manager 
   reservations Reservation[]
+  notifications Notification[]
 
   @@map("users")
+}
+
+// Nodification model is added to schema
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title     String
+  message   String
+  type      String   @default("INFO") // "BOOKING_CONFIRMED" | "BOOKING_CANCELLED" | "SEATED" | "SYSTEM"
+  link      String?  // Click කළ විට යා යුතු පිටුව (e.g. "/bookings")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId, isRead])
+  @@map("notifications")
 }
 
 model PasswordResetToken {
