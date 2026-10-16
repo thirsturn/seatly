@@ -2,6 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { createSystemNotification } from "@/app/actions/notifications";
 
 export interface CheckInResult {
   success: boolean;
@@ -38,6 +39,9 @@ export async function verifyAndCheckInToken(token: string): Promise<CheckInResul
     const reservation = await prisma.reservation.findUnique({
       where: { qrCodeToken: cleanToken },
       include: {
+        restaurant: {
+          select: { name: true },
+        },
         table: {
           include: {
             zone: true,
@@ -91,6 +95,22 @@ export async function verifyAndCheckInToken(token: string): Promise<CheckInResul
       where: { id: reservation.id },
       data: { status: "SEATED" },
     });
+
+    // 4. Send In-App Notification to guest
+    try {
+      if (reservation.guestId) {
+        const restaurantName = reservation.restaurant?.name || "the venue";
+        await createSystemNotification({
+          userId: reservation.guestId,
+          title: "Checked In & Seated! 🎉",
+          message: `Welcome to ${restaurantName}! You are seated at ${reservation.table.label} (${reservation.table.zone.name}). Enjoy your dining!`,
+          type: "SEATED",
+          link: "/bookings",
+        });
+      }
+    } catch (notifErr) {
+      console.error("Failed to dispatch check-in notification:", notifErr);
+    }
 
     return {
       success: true,

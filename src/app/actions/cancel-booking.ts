@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { createSystemNotification } from "@/app/actions/notifications";
 
 export async function cancelReservation(reservationId: string) {
   try {
@@ -21,7 +22,7 @@ export async function cancelReservation(reservationId: string) {
       where: { id: reservationId },
       include: {
         restaurant: {
-          select: { ownerId: true },
+          select: { ownerId: true, name: true, managerId: true },
         },
       },
     });
@@ -57,6 +58,35 @@ export async function cancelReservation(reservationId: string) {
       where: { id: reservationId },
       data: { status: "CANCELLED" },
     });
+
+    // 6. Send In-App Notifications
+    try {
+      const restaurantName = reservation.restaurant?.name || "the restaurant";
+
+      // If guest cancelled, notify host
+      if (reservation.restaurant?.ownerId && reservation.restaurant.ownerId !== session.id) {
+        await createSystemNotification({
+          userId: reservation.restaurant.ownerId,
+          title: "Reservation Cancelled ❌",
+          message: `Booking for ${reservation.guestName} (${reservation.guestCount} guests) at ${restaurantName} was cancelled.`,
+          type: "BOOKING_CANCELLED",
+          link: "/host/dashboard",
+        });
+      }
+
+      // If host or admin cancelled, notify guest
+      if (reservation.guestId && reservation.guestId !== session.id) {
+        await createSystemNotification({
+          userId: reservation.guestId,
+          title: "Reservation Cancelled ❌",
+          message: `Your reservation at ${restaurantName} was cancelled.`,
+          type: "BOOKING_CANCELLED",
+          link: "/bookings",
+        });
+      }
+    } catch (notifErr) {
+      console.error("Failed to dispatch cancel notification:", notifErr);
+    }
 
     // Revalidate affected pages
     revalidatePath("/bookings");

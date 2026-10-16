@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import crypto from "crypto";
+import { createSystemNotification } from "./notifications";
 
 export interface BookingInput {
   restaurantId: string;
@@ -195,6 +196,42 @@ export async function createReservation(input: BookingInput) {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       }
     );
+
+    // Dispatch in-app notifications
+    try {
+      // 1. Notify the diner
+      await createSystemNotification({
+        userId: session.id,
+        title: "Booking Confirmed! 🍽️",
+        message: `Your reservation at ${restaurant.name} on ${date} at ${timeSlot} is confirmed. Pass Token: ${reservation.qrCodeToken}`,
+        type: "BOOKING_CONFIRMED",
+        link: "/bookings",
+      });
+
+      // 2. Notify restaurant host
+      if (restaurant.ownerId) {
+        await createSystemNotification({
+          userId: restaurant.ownerId,
+          title: "New Table Reservation 🛎️",
+          message: `${cleanName} booked table "${table.label}" for ${guestCount} guests on ${date} at ${timeSlot}.`,
+          type: "BOOKING_CONFIRMED",
+          link: "/host/dashboard",
+        });
+      }
+
+      // 3. Notify restaurant manager if assigned
+      if (restaurant.managerId && restaurant.managerId !== restaurant.ownerId) {
+        await createSystemNotification({
+          userId: restaurant.managerId,
+          title: "New Guest Reservation 🛎️",
+          message: `${cleanName} (${guestCount} guests) - ${date} at ${timeSlot}`,
+          type: "BOOKING_CONFIRMED",
+          link: "/manager/dashboard",
+        });
+      }
+    } catch (notifErr) {
+      console.error("Failed to create in-app notification:", notifErr);
+    }
 
     return {
       success: true,

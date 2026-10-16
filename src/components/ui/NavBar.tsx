@@ -17,6 +17,7 @@ import {
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import LocationBadge from "@/components/ui/LocationBadge";
 import AuthModal from "@/components/auth/AuthModal";
+import NotificationBell from "@/components/ui/NotificationBell";
 import { getCurrentUser, logoutUser } from "@/app/actions/auth";
 import type { SessionPayload } from "@/lib/jwt";
 
@@ -200,7 +201,8 @@ export default function Navbar() {
 
           {/* Right: Auth User / Sign In & Theme Toggle (Desktop) */}
           <div className="hidden md:flex items-center gap-3">
-            
+
+            {user && <NotificationBell/>}
 
             <ThemeToggle />
 
@@ -325,8 +327,9 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile Action Controls: Theme Toggle & Hamburger */}
+          {/* Mobile Action Controls: Notification Bell, Theme Toggle & Hamburger */}
           <div className="flex md:hidden items-center gap-2">
+            {user && <NotificationBell />}
             <ThemeToggle />
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
