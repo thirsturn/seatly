@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { createSystemNotification } from "@/app/actions/notifications";
 
 export interface SubmitReviewInput {
   restaurantId: string;
@@ -49,11 +50,26 @@ export async function submitRestaurantReview(data: SubmitReviewInput) {
       },
     });
 
-    // Revalidate venue page
+    // Notify restaurant owner
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: data.restaurantId },
-      select: { slug: true },
+      select: { slug: true, name: true, ownerId: true },
     });
+
+    if (restaurant?.ownerId && restaurant.ownerId !== session.id) {
+      try {
+        await createSystemNotification({
+          userId: restaurant.ownerId,
+          title: "New Diner Review! ⭐",
+          message: `${session.name || "A diner"} left a ${review.rating}-star review for ${restaurant.name}: "${comment.substring(0, 50)}..."`,
+          type: "INFO",
+          link: `/venue/${restaurant.slug}`,
+        });
+      } catch (notifErr) {
+        console.error("Failed to notify restaurant owner:", notifErr);
+      }
+    }
+
     if (restaurant?.slug) {
       revalidatePath(`/venue/${restaurant.slug}`);
     }

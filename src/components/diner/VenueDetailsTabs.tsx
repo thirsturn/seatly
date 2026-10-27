@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Image from "next/image";
 import { submitRestaurantReview } from "@/app/actions/review-actions";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   UtensilsCrossed,
   ShieldCheck,
@@ -104,6 +105,7 @@ export default function VenueDetailsTabs({
   const [comment, setComment] = useState("");
   const [selectedVibes, setSelectedVibes] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
+  const toast = useToast();
   const [reviewMessage, setReviewMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -165,6 +167,7 @@ export default function VenueDetailsTabs({
       });
 
       if (res.success && res.review) {
+        toast.success("Thank you for your valuable feedback!", "Review Published ⭐");
         setReviewMessage({ type: "success", text: "Thank you! Your review has been published." });
         setReviews((prev) => [
           {
@@ -177,6 +180,7 @@ export default function VenueDetailsTabs({
         setSelectedVibes([]);
         setShowReviewForm(false);
       } else {
+        toast.error(res.error || "Failed to submit review.", "Review Failed");
         setReviewMessage({
           type: "error",
           text: res.error || "Failed to submit review.",

@@ -3,6 +3,7 @@ import { Urbanist } from "next/font/google";
 import "./globals.css";
 import MobileBottomNav from "@/components/ui/MobileBottomNav";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -81,8 +82,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white pb-24 md:pb-0">
         <ThemeProvider>
-          {children}
-          <MobileBottomNav />
+          <ToastProvider>
+            {children}
+            <MobileBottomNav />
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import Image from "next/image";
 import Link from "next/link";
 import { 
@@ -59,6 +60,7 @@ export default function HostRestaurantsPortfolio({
   const [managerEmail, setManagerEmail] = useState("");
   const [managerName, setManagerName] = useState("");
   const [isPending, startTransition] = useTransition();
+  const toast = useToast();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<{
     email: string;
@@ -91,7 +93,9 @@ export default function HostRestaurantsPortfolio({
 
       if (!res.success) {
         setErrorMsg(res.error || "Failed to assign manager.");
+        toast.error(res.error || "Failed to assign manager.");
       } else {
+        toast.success(`Assigned ${res.managerName || "manager"} to ${selectedVenue.name}`, "Manager Assigned 👤");
         setSuccessInfo({
           email: res.managerEmail!,
           tempPass: res.temporaryPassword!,
@@ -126,6 +130,7 @@ export default function HostRestaurantsPortfolio({
     startTransition(async () => {
       const res = await removeRestaurantManager(venueId);
       if (res.success) {
+        toast.info("Manager unassigned successfully.", "Manager Removed");
         setRestaurants((prev) =>
           prev.map((r) => (r.id === venueId ? { ...r, manager: null } : r))
         );

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Image from "next/image";
+import { useToast } from "@/components/ui/ToastProvider";
 import {
   createMenuCategory,
   deleteMenuCategory,
@@ -79,6 +80,7 @@ export default function HostMenuPolicyManager({
   const [newCatName, setNewCatName] = useState("");
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const toast = useToast();
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Modal State for Add / Edit Menu Item
@@ -97,6 +99,11 @@ export default function HostMenuPolicyManager({
 
   const showFeedback = (type: "success" | "error", message: string) => {
     setFeedback({ type, message });
+    if (type === "success") {
+      toast.success(message);
+    } else {
+      toast.error(message);
+    }
     setTimeout(() => setFeedback(null), 4000);
   };
 
