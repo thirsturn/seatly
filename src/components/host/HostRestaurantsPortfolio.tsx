@@ -20,7 +20,8 @@ import {
   PlusCircle,
   SlidersHorizontal,
   Layers,
-  Ticket
+  Ticket,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export interface RestaurantPortfolioItem {
@@ -299,6 +300,13 @@ export default function HostRestaurantsPortfolio({
                     title="Configure Tables & Zones"
                   >
                     <SlidersHorizontal className="w-4 h-4" />
+                  </Link>
+
+                  <Link
+                    href={`/host/menu?restaurantId=${venue.id}`}
+                    className="p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white border border-neutral-800 hover:border-neutral-700 transition-colors"
+                    title="Manage Menu & Policies" >
+                    <UtensilsCrossed className="w-4 h-4" />
                   </Link>
                 </div>
               </div>
