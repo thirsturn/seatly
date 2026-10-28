@@ -8,22 +8,23 @@ generator client {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  email        String        @unique
-  name         String
-  passwordHash String?
-  role         String        @default("GUEST") // GUEST | HOST | ADMIN | MANAGER
-  phone        String?
-  avatarUrl    String?
-  status       String        @default("ACTIVE") // ACTIVE | SUSPENDED
-  mustChangePassword Boolean @default(false) // for manager's on first login
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  name               String
+  passwordHash       String?
+  role               String   @default("GUEST") // GUEST | HOST | ADMIN | MANAGER
+  phone              String?
+  avatarUrl          String?
+  status             String   @default("ACTIVE") // ACTIVE | SUSPENDED
+  mustChangePassword Boolean  @default(false) // for manager's on first login
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  restaurants  Restaurant[]  @relation("HostRestaurants")
-  managedRestaurant Restaurant? @relation("RestaurantManager") // for manager 
-  reservations Reservation[]
-  notifications Notification[]
+  restaurants       Restaurant[]   @relation("HostRestaurants")
+  managedRestaurant Restaurant?    @relation("RestaurantManager") // for manager 
+  reservations      Reservation[]
+  notifications     Notification[]
+  reviews           Review[]
 
   @@map("users")
 }
@@ -31,16 +32,17 @@ model User {
 // Nodification model is added to schema
 
 model Notification {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   title     String
   message   String
   type      String   @default("INFO") // "BOOKING_CONFIRMED" | "BOOKING_CANCELLED" | "SEATED" | "SYSTEM"
-  link      String?  // Click කළ විට යා යුතු පිටුව (e.g. "/bookings")
+  link      String? // Click කළ විට යා යුතු පිටුව (e.g. "/bookings")
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+
   @@index([userId, isRead])
   @@map("notifications")
 }
@@ -57,29 +59,33 @@ model PasswordResetToken {
 }
 
 model Restaurant {
-  id                  String        @id @default(cuid())
+  id                  String   @id @default(cuid())
   ownerId             String
-  owner               User          @relation("HostRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
-  managerId           String?       @unique
-  manager             User?         @relation("RestaurantManager", fields: [managerId], references: [id], onDelete: SetNull)
+  owner               User     @relation("HostRestaurants", fields: [ownerId], references: [id], onDelete: Cascade)
+  managerId           String?  @unique
+  manager             User?    @relation("RestaurantManager", fields: [managerId], references: [id], onDelete: SetNull)
   name                String
-  slug                String        @unique
+  slug                String   @unique
   description         String
   cuisine             String
   city                String
   address             String
-  photos              String        @default("[]") // JSON string array of image URLs
-  vibes               String        @default("[]") // JSON string array of vibe IDs e.g. ["coffee", "patio"]
-  openingHours        String        @default("[]") // JSON string array of daily shifts
-  slotDurationMinutes Int           @default(90)
-  status              String        @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED
-  isFeatured          Boolean       @default(false)
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  photos              String   @default("[]") // JSON string array of image URLs
+  vibes               String   @default("[]") // JSON string array of vibe IDs e.g. ["coffee", "patio"]
+  openingHours        String   @default("[]") // JSON string array of daily shifts
+  slotDurationMinutes Int      @default(90)
+  status              String   @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED | SUSPENDED
+  isFeatured          Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  zones               TableZone[]
-  tables              TableItem[]
-  reservations        Reservation[]
+  zones          TableZone[]
+  tables         TableItem[]
+  reservations   Reservation[]
+  menuCategories MenuCategory[]
+  menuItems      MenuItem[]
+  policy         RestaurantPolicy?
+  reviews        Review[]
 
   @@index([city])
   @@index([status])
@@ -87,31 +93,117 @@ model Restaurant {
   @@map("restaurants")
 }
 
-model TableZone {
-  id           String      @id @default(cuid())
+model MenuCategory {
+  id           String     @id @default(cuid())
   restaurantId String
-  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  name         String      // Indoor, Patio, Rooftop, Bar
-  description  String?
-  createdAt    DateTime    @default(now())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
-  tables       TableItem[]
+  menuItems MenuItem[]
+
+  @@index([restaurantId])
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id             String       @id @default(cuid())
+  restaurantId   String
+  restaurant     Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuCategoryId String
+  menuCategory   MenuCategory @relation(fields: [menuCategoryId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  price          Float
+  photoUrl       String?
+  ingredients    String?
+  isVegetarian   Boolean      @default(false)
+  isVegan        Boolean      @default(false)
+  isHalal        Boolean      @default(false)
+  isGlutenFree   Boolean      @default(false)
+  isDairyFree    Boolean      @default(false)
+  isPeanutFree   Boolean      @default(true) // Peanut allergy safety
+  isAvailable    Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([restaurantId])
+  @@index([menuCategoryId])
+  @@map("menu_items")
+}
+
+model RestaurantPolicy {
+  id           String     @id @default(cuid())
+  restaurantId String     @unique
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  hasParking     Boolean @default(false)
+  parkingDetails String?
+
+  isPetFriendly    Boolean @default(false)
+  petPolicyDetails String?
+
+  corkageFeeAllowed Boolean @default(false)
+  corkageFeeDetails String?
+
+  dressCode String @default("Casual")
+
+  faqs String @default("[]")
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@map("restaurant_policies")
+}
+
+model Review {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reservationId String?      @unique
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+
+  rating  Int
+  comment String
+
+  confirmedVibes String @default("[]")
+
+  createdAt DateTime @default(now())
+
+  @@index([restaurantId])
+  @@index([userId])
+  @@map("reviews")
+}
+
+model TableZone {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String // Indoor, Patio, Rooftop, Bar
+  description  String?
+  createdAt    DateTime   @default(now())
+
+  tables TableItem[]
 
   @@index([restaurantId])
   @@map("table_zones")
 }
 
 model TableItem {
-  id           String        @id @default(cuid())
+  id           String     @id @default(cuid())
   restaurantId String
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   zoneId       String
-  zone         TableZone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
-  label        String        // Table 4, Booth B, Bar 1
-  minGuests    Int           @default(1)
-  maxGuests    Int           @default(4)
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
+  zone         TableZone  @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  label        String // Table 4, Booth B, Bar 1
+  minGuests    Int        @default(1)
+  maxGuests    Int        @default(4)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
 
   reservations Reservation[]
 
@@ -121,23 +213,24 @@ model TableItem {
 }
 
 model Reservation {
-  id              String      @id @default(cuid())
+  id              String     @id @default(cuid())
   restaurantId    String
-  restaurant      Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   tableId         String
-  table           TableItem   @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  table           TableItem  @relation(fields: [tableId], references: [id], onDelete: Cascade)
   guestId         String?
-  guest           User?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  guest           User?      @relation(fields: [guestId], references: [id], onDelete: SetNull)
   startTime       DateTime
   endTime         DateTime
   guestCount      Int
-  status          String      @default("CONFIRMED") // CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW
+  status          String     @default("CONFIRMED") // CONFIRMED | SEATED | COMPLETED | CANCELLED | NO_SHOW
   guestName       String
   guestPhone      String
   specialRequests String?
-  qrCodeToken     String      @unique
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  qrCodeToken     String     @unique
+  review          Review?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   @@index([tableId, startTime, endTime])
   @@index([restaurantId])
