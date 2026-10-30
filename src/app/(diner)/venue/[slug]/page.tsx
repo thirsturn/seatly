@@ -1,6 +1,11 @@
 import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import BookingFlow from "@/components/diner/BookingFlow";
+import VenueDetailsTabs, {
+  MenuCategoryData,
+  PolicyData,
+  ReviewData,
+} from "@/components/diner/VenueDetailsTabs";
 import { getSession } from "@/lib/auth";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,7 +24,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
   const session = await getSession();
   const currentUser = session ? { id: session.id, name: session.name, email: session.email } : null;
 
-  // Query venue with zones and tables from Prisma
+  // Query venue with zones, tables, menus, policy, and reviews
   const venue = await prisma.restaurant.findUnique({
     where: { slug },
     include: {
@@ -30,6 +35,24 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
             orderBy: { label: "asc" },
           },
         },
+      },
+      menuCategories: {
+        include: {
+          menuItems: {
+            where: { isAvailable: true },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+      policy: true,
+      reviews: {
+        include: {
+          user: {
+            select: { name: true, avatarUrl: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
       },
     },
   });
@@ -49,6 +72,27 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
   const mainPhoto =
     photos[0] ||
     "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80";
+
+  // Parse policy FAQs safely
+  let parsedFaqs: { q: string; a: string }[] = [];
+  try {
+    parsedFaqs = venue.policy?.faqs ? JSON.parse(venue.policy.faqs) : [];
+  } catch {
+    parsedFaqs = [];
+  }
+
+  const policyData: PolicyData | null = venue.policy
+    ? {
+        hasParking: venue.policy.hasParking,
+        parkingDetails: venue.policy.parkingDetails,
+        isPetFriendly: venue.policy.isPetFriendly,
+        petPolicyDetails: venue.policy.petPolicyDetails,
+        corkageFeeAllowed: venue.policy.corkageFeeAllowed,
+        corkageFeeDetails: venue.policy.corkageFeeDetails,
+        dressCode: venue.policy.dressCode,
+        faqs: parsedFaqs,
+      }
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-black text-neutral-100 selection:bg-tangerine-500 selection:text-white">
@@ -98,7 +142,7 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
         {/* Venue Info & Booking Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
-          {/* Left: Venue Bio & Details (7 cols) */}
+          {/* Left: Venue Bio & Interactive Tabs (7 cols) */}
           <div className="lg:col-span-7 space-y-6">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -149,6 +193,15 @@ export default async function VenueDetailPage({ params }: VenuePageProps) {
                 {venue.description}
               </p>
             </div>
+
+            {/* Interactive Tabs: Menu, Policies & Amenities, Reviews */}
+            <VenueDetailsTabs
+              restaurantId={venue.id}
+              categories={venue.menuCategories as unknown as MenuCategoryData[]}
+              policy={policyData}
+              reviews={venue.reviews as unknown as ReviewData[]}
+              currentUser={currentUser}
+            />
           </div>
 
           {/* Right: Interactive Booking Flow Component (5 cols) */}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createReservation, getBookedTableIds } from "@/app/actions/booking";
 import { getCurrentUser } from "@/app/actions/auth";
 import AuthModal from "@/components/auth/AuthModal";
+import { useToast } from "@/components/ui/ToastProvider";
 import { 
   Users, 
   Clock, 
@@ -56,6 +57,7 @@ export default function BookingFlow({
   currentUser,
 }: BookingFlowProps) {
   const router = useRouter();
+  const toast = useToast();
   const [isPending, startTransition] = useTransition();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [user, setUser] = useState(currentUser || null);
@@ -337,7 +339,9 @@ export default function BookingFlow({
 
       if (!res.success) {
         setErrorMsg(res.error || "Reservation failed.");
+        toast.error(res.error || "Reservation failed.", "Booking Failed");
       } else {
+        toast.success("Your table has been reserved successfully!", "Booking Confirmed 🎉");
         router.push(`/bookings?id=${res.reservationId}`);
       }
     });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 import Image from "next/image";
 import Link from "next/link";
 import { 
@@ -20,7 +21,8 @@ import {
   PlusCircle,
   SlidersHorizontal,
   Layers,
-  Ticket
+  Ticket,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export interface RestaurantPortfolioItem {
@@ -58,6 +60,7 @@ export default function HostRestaurantsPortfolio({
   const [managerEmail, setManagerEmail] = useState("");
   const [managerName, setManagerName] = useState("");
   const [isPending, startTransition] = useTransition();
+  const toast = useToast();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<{
     email: string;
@@ -90,7 +93,9 @@ export default function HostRestaurantsPortfolio({
 
       if (!res.success) {
         setErrorMsg(res.error || "Failed to assign manager.");
+        toast.error(res.error || "Failed to assign manager.");
       } else {
+        toast.success(`Assigned ${res.managerName || "manager"} to ${selectedVenue.name}`, "Manager Assigned 👤");
         setSuccessInfo({
           email: res.managerEmail!,
           tempPass: res.temporaryPassword!,
@@ -125,6 +130,7 @@ export default function HostRestaurantsPortfolio({
     startTransition(async () => {
       const res = await removeRestaurantManager(venueId);
       if (res.success) {
+        toast.info("Manager unassigned successfully.", "Manager Removed");
         setRestaurants((prev) =>
           prev.map((r) => (r.id === venueId ? { ...r, manager: null } : r))
         );
@@ -299,6 +305,13 @@ export default function HostRestaurantsPortfolio({
                     title="Configure Tables & Zones"
                   >
                     <SlidersHorizontal className="w-4 h-4" />
+                  </Link>
+
+                  <Link
+                    href={`/host/menu?restaurantId=${venue.id}`}
+                    className="p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white border border-neutral-800 hover:border-neutral-700 transition-colors"
+                    title="Manage Menu & Policies" >
+                    <UtensilsCrossed className="w-4 h-4" />
                   </Link>
                 </div>
               </div>

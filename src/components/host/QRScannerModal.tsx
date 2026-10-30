@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useTransition } from "react";
 import { verifyAndCheckInToken, CheckInResult } from "@/app/actions/qr-check-in";
+import { useToast } from "@/components/ui/ToastProvider";
 import { 
   Camera, 
   Keyboard, 
@@ -24,6 +25,7 @@ export default function QRScannerModal({
   onCheckInSuccess,
 }: QRScannerModalProps) {
   const [mode, setMode] = useState<"camera" | "manual">("camera");
+  const toast = useToast();
   const [tokenInput, setTokenInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<CheckInResult["reservation"] | null>(null);
@@ -39,13 +41,15 @@ export default function QRScannerModal({
     startTransition(async () => {
       const res = await verifyAndCheckInToken(token);
       if (res.success && res.reservation) {
+        toast.success(`Guest ${res.reservation.guestName} seated at ${res.reservation.tableLabel}`, "Check-in Successful 🎉");
         setSuccessData(res.reservation);
         onCheckInSuccess(res.reservation);
       } else {
+        toast.error(res.error || "Verification failed.", "Check-in Failed");
         setErrorMsg(res.error || "Verification failed.");
       }
     });
-  }, [onCheckInSuccess]);
+  }, [onCheckInSuccess, toast]);
 
   // 1. Initialize Camera when in "camera" mode
   useEffect(() => {
