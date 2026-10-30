@@ -22,7 +22,9 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.108",
     "@prisma/client": "^6.19.3",
+    "ai": "^7.0.157",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -35,7 +37,8 @@
     "react-dom": "^19.2.8",
     "recharts": "^2.15.4",
     "resend": "^6.28.1",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

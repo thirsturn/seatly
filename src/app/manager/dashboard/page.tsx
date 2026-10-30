@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma";
 import NavBar from "@/components/ui/NavBar";
 import LiveFloorMatrix, { TableWithStatus } from "@/components/host/liveFloorMatrix";
 import ManagerPasswordBanner from "@/components/manager/ManagerPasswordBanner";
+import ManagerReservationCard from "@/components/manager/ManagerReservationCard";
+import { autoProcessExpiredNoShows } from "@/app/actions/booking";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { 
@@ -9,8 +11,7 @@ import {
   MapPin, 
   ShieldCheck, 
   Layers, 
-  CalendarDays,
-  PhoneCall
+  CalendarDays
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -152,8 +153,9 @@ export default async function ManagerDashboardPage({ searchParams }: ManagerDash
   }
 
   // 6. Partition reservations into Active/Upcoming
+  await autoProcessExpiredNoShows(restaurant.id);
   const activeReservations = restaurant.reservations.filter(
-    (r) => r.status === "CONFIRMED" || r.status === "SEATED"
+    (r) => r.status === "CONFIRMED" || r.status === "SEATED" || r.status === "NO_SHOW"
   );
 
   return (
@@ -242,69 +244,9 @@ export default async function ManagerDashboardPage({ searchParams }: ManagerDash
 
           {activeReservations.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {activeReservations.map((res) => {
-                const start = new Date(res.startTime);
-                const timeStr = start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-                const dateStr = start.toLocaleDateString([], { month: "short", day: "numeric" });
-
-                return (
-                  <div
-                    key={res.id}
-                    className="p-4 rounded-2xl bg-neutral-900/80 border border-neutral-800 hover:border-neutral-700 transition-all space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-8 h-8 rounded-xl bg-neutral-800 flex items-center justify-center font-bold text-xs text-white">
-                          {res.guestName.charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          <h4 className="text-xs font-bold text-white">{res.guestName}</h4>
-                          <span className="text-[10px] text-neutral-400 flex items-center gap-1">
-                            <PhoneCall className="w-2.5 h-2.5" />
-                            {res.guestPhone}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          res.status === "SEATED"
-                            ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                            : "bg-blue-500/20 text-blue-400 border border-blue-500/30"
-                        }`}
-                      >
-                        {res.status}
-                      </span>
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-neutral-950/60 border border-neutral-850 grid grid-cols-3 gap-2 text-center text-xs">
-                      <div>
-                        <div className="text-[10px] text-neutral-500 uppercase font-semibold">Table</div>
-                        <div className="font-bold text-white truncate">{res.table.label}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-neutral-500 uppercase font-semibold">Time</div>
-                        <div className="font-bold text-white">{timeStr}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-neutral-500 uppercase font-semibold">Party</div>
-                        <div className="font-bold text-white">{res.guestCount} Guests</div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-neutral-400 pt-1">
-                      <span>Pass Token: <code className="text-tangerine-400 font-mono font-bold">{res.qrCodeToken}</code></span>
-                      <span>{dateStr}</span>
-                    </div>
-
-                    {res.specialRequests && (
-                      <p className="text-[11px] text-neutral-400 italic bg-neutral-950 p-2 rounded-lg border border-neutral-850">
-                        &ldquo;{res.specialRequests}&rdquo;
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+              {activeReservations.map((res) => (
+                <ManagerReservationCard key={res.id} reservation={res} />
+              ))}
             </div>
           ) : (
             <div className="p-8 rounded-2xl bg-neutral-900/40 border border-neutral-800 text-center text-xs text-neutral-400">
