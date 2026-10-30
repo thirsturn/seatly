@@ -49,7 +49,7 @@ export default function QRScannerModal({
         setErrorMsg(res.error || "Verification failed.");
       }
     });
-  }, [onCheckInSuccess]);
+  }, [onCheckInSuccess, toast]);
 
   // 1. Initialize Camera when in "camera" mode
   useEffect(() => {
