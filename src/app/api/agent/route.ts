@@ -16,8 +16,22 @@ export const maxDuration = 60; // 60 seconds timeout for agent reasoning
 async function generateDatabaseFallbackResponse(userPrompt: string, role: string, userId?: string): Promise<string> {
   const promptLower = userPrompt.toLowerCase();
 
-  // If HOST or MANAGER role asking for stats, performance, or reservations
-  if ((role === "HOST" || role === "MANAGER" || role === "ADMIN") && (promptLower.includes("stat") || promptLower.includes("performance") || promptLower.includes("metric") || promptLower.includes("today") || promptLower.includes("booking") || promptLower.includes("occupancy") || promptLower.includes("no-show"))) {
+  // If HOST or MANAGER role asking for stats, performance, overdue, check-in, or reservations
+  const isHostOrManagerQuery =
+    role === "HOST" ||
+    role === "MANAGER" ||
+    role === "ADMIN" ||
+    promptLower.includes("overdue") ||
+    promptLower.includes("late") ||
+    promptLower.includes("arrival") ||
+    promptLower.includes("stat") ||
+    promptLower.includes("performance") ||
+    promptLower.includes("metric") ||
+    promptLower.includes("occupancy") ||
+    promptLower.includes("no-show") ||
+    promptLower.includes("check in");
+
+  if (isHostOrManagerQuery && (role === "HOST" || role === "MANAGER" || role === "ADMIN")) {
     const todayStr = new Date().toISOString().split("T")[0];
     const startOfDay = new Date(`${todayStr}T00:00:00Z`);
     const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
@@ -41,18 +55,55 @@ async function generateDatabaseFallbackResponse(userPrompt: string, role: string
     });
 
     if (managedRestaurants.length > 0) {
+      const now = Date.now();
+
+      // Specifically checking overdue arrivals
+      if (promptLower.includes("overdue") || promptLower.includes("late")) {
+        const overdueList: string[] = [];
+        managedRestaurants.forEach((venue) => {
+          const confirmed = venue.reservations.filter((r) => r.status === "CONFIRMED");
+          const overdue = confirmed.filter((res) => now > new Date(res.startTime).getTime() + 15 * 60000);
+
+          if (overdue.length > 0) {
+            overdue.forEach((res) => {
+              const start = new Date(res.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+              overdueList.push(`• **${res.guestName}** (${res.guestCount} guests) — Scheduled for **${start}** at Table **${res.table.label}** (${res.restaurantId})`);
+            });
+          }
+        });
+
+        if (overdueList.length === 0) {
+          return [
+            `✅ **All clear!** There are currently **no overdue arrivals** (>15 minutes late) for your tables today.`,
+            `All booked guests have either been seated or their reservation time has not exceeded the 15-minute grace period.`,
+            `\nYou can monitor arriving guests and view live table occupancy directly on your dashboard.`,
+          ].join("\n");
+        } else {
+          return [
+            `⚠️ **Overdue Reservations Alert (>15 minutes late):**`,
+            ...overdueList,
+            `\nWould you like me to flag any of these guests as **No-Show** to immediately free up their table for walk-ins?`,
+          ].join("\n");
+        }
+      }
+
       const summaries = managedRestaurants.map((venue) => {
         const reservations = venue.reservations;
-        const confirmed = reservations.filter((r) => r.status === "CONFIRMED").length;
-        const seated = reservations.filter((r) => r.status === "SEATED").length;
-        const noShows = reservations.filter((r) => r.status === "NO_SHOW").length;
+        const confirmed = reservations.filter((r) => r.status === "CONFIRMED");
+        const seated = reservations.filter((r) => r.status === "SEATED");
+        const noShows = reservations.filter((r) => r.status === "NO_SHOW");
+        const overdue = confirmed.filter((res) => now > new Date(res.startTime).getTime() + 15 * 60000);
         const totalTables = venue.tables.length;
         const totalSeats = venue.tables.reduce((sum, t) => sum + t.maxGuests, 0);
 
         return [
-          `📊 **${venue.name}** (${venue.city}) — Today's Overview:`,
-          `  - Active Tables: **${totalTables} tables** (${totalSeats} total seat capacity)`,
-          `  - Total Bookings: **${reservations.length}** (✅ ${seated} seated, ⏳ ${confirmed} upcoming, ⚠️ ${noShows} no-shows)`,
+          `📊 **${venue.name}** (${venue.city}) — Today's Floor Summary:`,
+          `  - Active Tables: **${totalTables} tables** (${totalSeats} total seats)`,
+          `  - Today's Bookings: **${reservations.length} total**`,
+          `  - Seated Diners: **${seated.length}**`,
+          `  - Upcoming Confirmed: **${confirmed.length}**`,
+          overdue.length > 0 ? `  - ⚠️ Overdue (>15m late): **${overdue.length}**` : `  - Overdue (>15m late): 0 (All on time)`,
+          `  - No-Shows: **${noShows.length}**`,
         ].join("\n");
       });
 
