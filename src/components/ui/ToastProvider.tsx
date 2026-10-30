@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
 
       {/* Floating Toast Notification Container */}
-      <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+      <div className="fixed bottom-24 md:bottom-5 right-3 md:right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-24px)] md:w-full pointer-events-none">
         {toasts.map((t) => {
           const isSuccess = t.type === "success";
           const isError = t.type === "error";

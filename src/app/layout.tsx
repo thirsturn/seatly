@@ -4,6 +4,7 @@ import "./globals.css";
 import MobileBottomNav from "@/components/ui/MobileBottomNav";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
+import NookConciergeChat from "@/components/agent/NookConciergeChat";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -84,6 +85,7 @@ export default function RootLayout({
         <ThemeProvider>
           <ToastProvider>
             {children}
+            <NookConciergeChat />
             <MobileBottomNav />
           </ToastProvider>
         </ThemeProvider>

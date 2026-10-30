@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import crypto from "crypto";
+import { revalidatePath } from "next/cache";
 import { createSystemNotification } from "./notifications";
 
 export interface BookingInput {
@@ -242,5 +243,149 @@ export async function createReservation(input: BookingInput) {
     console.error("Booking error:", err);
     const message = err instanceof Error ? err.message : "Failed to confirm reservation.";
     return { success: false, error: message };
+  }
+}
+
+
+// ─────────────────────────────────────────────────────────────
+// NO-SHOW HANDLING: MARK RESERVATION AS NO-SHOW & RELEASE FLOOR
+// ─────────────────────────────────────────────────────────────
+
+export async function markReservationNoShow(reservationId: string) {
+  try {
+    const session = await getSession();
+    if (!session || (session.role !== "HOST" && session.role !== "MANAGER" && session.role !== "ADMIN")) {
+      return { success: false, error: "Unauthorized: Only managers, hosts, or admins can mark no-shows." };
+    }
+
+    const reservation = await prisma.reservation.findUnique({
+      where: { id: reservationId },
+      include: {
+        restaurant: {
+          select: { id: true, name: true, ownerId: true, managerId: true },
+        },
+        table: {
+          select: { label: true },
+        },
+      },
+    });
+
+    if (!reservation) {
+      return { success: false, error: "Reservation not found." };
+    }
+
+    // Permission check for managers / hosts
+    if (session.role !== "ADMIN") {
+      const isOwner = reservation.restaurant.ownerId === session.id;
+      const isManager = reservation.restaurant.managerId === session.id;
+      if (!isOwner && !isManager) {
+        return { success: false, error: "You do not have permission to manage reservations for this restaurant." };
+      }
+    }
+
+    if (reservation.status === "NO_SHOW") {
+      return { success: false, error: "Reservation is already marked as No-Show." };
+    }
+
+    if (reservation.status === "COMPLETED" || reservation.status === "SEATED") {
+      return { success: false, error: "Cannot mark seated or completed diners as no-show." };
+    }
+
+    // 1. Update status to NO_SHOW (this frees the table immediately in live matrix)
+    const updated = await prisma.reservation.update({
+      where: { id: reservationId },
+      data: { status: "NO_SHOW" },
+    });
+
+    // 2. Notify the diner
+    if (reservation.guestId) {
+      try {
+        await createSystemNotification({
+          userId: reservation.guestId,
+          title: "Reservation Marked as No-Show ⚠️",
+          message: `Your booking at ${reservation.restaurant.name} for Table ${reservation.table.label} was marked as No-Show. The table has been released.`,
+          type: "BOOKING_CANCELLED",
+          link: "/bookings",
+        });
+      } catch (notifErr) {
+        console.error("Failed to notify diner about no-show:", notifErr);
+      }
+    }
+
+    revalidatePath("/manager/dashboard");
+    revalidatePath("/host/dashboard");
+    revalidatePath("/bookings");
+
+    return {
+      success: true,
+      message: `Reservation for ${reservation.guestName} marked as No-Show. Table "${reservation.table.label}" is now vacant.`,
+      reservation: updated,
+    };
+  } catch (err: unknown) {
+    console.error("markReservationNoShow error:", err);
+    return { success: false, error: err instanceof Error ? err.message : "Failed to mark as no-show." };
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// AUTOMATED CRON / BATCH CHECK: PROCESS EXPIRED NO-SHOWS
+// ─────────────────────────────────────────────────────────────
+
+export async function autoProcessExpiredNoShows(restaurantId?: string) {
+  try {
+    const now = new Date();
+    // Grace period threshold: 20 minutes past reservation startTime
+    const graceThreshold = new Date(now.getTime() - 20 * 60000);
+
+    const expiredReservations = await prisma.reservation.findMany({
+      where: {
+        ...(restaurantId ? { restaurantId } : {}),
+        status: "CONFIRMED",
+        startTime: { lt: graceThreshold },
+      },
+      include: {
+        restaurant: {
+          select: { name: true },
+        },
+        table: {
+          select: { label: true },
+        },
+      },
+    });
+
+    if (expiredReservations.length === 0) {
+      return { processedCount: 0, message: "No expired reservations found." };
+    }
+
+    // Batch update to NO_SHOW
+    const ids = expiredReservations.map((r) => r.id);
+    await prisma.reservation.updateMany({
+      where: { id: { in: ids } },
+      data: { status: "NO_SHOW" },
+    });
+
+    // Notify diners in background
+    for (const res of expiredReservations) {
+      if (res.guestId) {
+        createSystemNotification({
+          userId: res.guestId,
+          title: "Booking Auto-Cancelled (No-Show) ⚠️",
+          message: `Your table reservation at ${res.restaurant.name} was marked as No-Show after passing the grace period.`,
+          type: "BOOKING_CANCELLED",
+          link: "/bookings",
+        }).catch(() => {});
+      }
+    }
+
+    revalidatePath("/manager/dashboard");
+    revalidatePath("/host/dashboard");
+
+    return {
+      processedCount: ids.length,
+      message: `Successfully released ${ids.length} table(s) marked as No-Show.`,
+    };
+  } catch (err: unknown) {
+    console.error("autoProcessExpiredNoShows error:", err);
+    return { processedCount: 0, error: "Failed to process expired no-shows." };
   }
 }
