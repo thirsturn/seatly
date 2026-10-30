@@ -20,28 +20,95 @@ interface Message {
   content: string;
 }
 
-const QUICK_SUGGESTIONS = [
-  "🍝 Pet-friendly Italian dinner in Colombo",
-  "✨ Romantic rooftop table for 2 tomorrow night",
-  "🌾 Gluten-free and peanut-safe dining spots",
-  "🍷 Venues allowing Corkage / BYOB",
-];
+const ROLE_CONFIGS = {
+  GUEST: {
+    badge: "Diner Concierge",
+    subtitle: "Real-time menus, policies & live tables",
+    welcome:
+      "Hello! I am your **Nook Dining Concierge**. I can help you find restaurants, check dietary needs (Vegan, Halal, Gluten-Free), review dining policies (Parking, Pets, Corkage), and instantly reserve tables with scannable passes. How may I assist you today?",
+    placeholder: "e.g. Find pet-friendly dinner with parking for 2 tonight...",
+    suggestions: [
+      "🍝 Pet-friendly Italian dinner in Colombo",
+      "✨ Romantic rooftop table for 2 tomorrow night",
+      "🌾 Gluten-free and peanut-safe dining spots",
+      "🍷 Venues allowing Corkage / BYOB",
+    ],
+  },
+  HOST: {
+    badge: "Host Portfolio Copilot",
+    subtitle: "Portfolio analytics, table inventory & operations",
+    welcome:
+      "Welcome, Host! I am your **Nook Portfolio Copilot**. I can summarize today's bookings across your venues, calculate table capacity utilization, review menus and policies, and provide operational recommendations.",
+    placeholder: "e.g. How are my bookings and table occupancy today?",
+    suggestions: [
+      "📊 How many bookings and seated guests today?",
+      "🪑 Show table capacity and zone distribution",
+      "🍽️ Review signature dishes and menu allergen flags",
+      "🚗 Review parking and corkage policies",
+    ],
+  },
+  MANAGER: {
+    badge: "Floor Ops Assistant",
+    subtitle: "Live floor management & reservation check-ins",
+    welcome:
+      "Hello Manager! I am your **Nook Floor Ops Assistant**. I can track today's arrivals, alert you to overdue diners (>15 min late), check in arriving guests, and immediately release no-show tables to keep your floor turnover high.",
+    placeholder: "e.g. Show today's arrival status or overdue reservations...",
+    suggestions: [
+      "⏳ Any overdue arrivals (>15 mins late)?",
+      "🛎️ Today's confirmed vs seated table stats",
+      "✅ Check in a guest reservation",
+      "⚠️ Mark overdue booking as No-Show",
+    ],
+  },
+};
 
 export default function NookConciergeChat() {
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [userRole, setUserRole] = useState<"GUEST" | "HOST" | "MANAGER">("GUEST");
+  const [userName, setUserName] = useState<string>("");
+
+  const roleConfig = ROLE_CONFIGS[userRole] || ROLE_CONFIGS.GUEST;
+
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome-1",
       role: "assistant",
-      content:
-        "Hello! I am your **Nook Dining Concierge**. I can help you find restaurants, check dietary needs (Vegan, Halal, Gluten-Free), review dining policies (Parking, Pets, Corkage), and instantly book tables with scannable passes. How may I assist you today?",
+      content: ROLE_CONFIGS.GUEST.welcome,
     },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Detect logged-in user role
+  useEffect(() => {
+    async function fetchUserRole() {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.user) {
+            const role = data.user.role === "HOST" ? "HOST" : data.user.role === "MANAGER" ? "MANAGER" : "GUEST";
+            setUserRole(role);
+            setUserName(data.user.name || "");
+            const config = ROLE_CONFIGS[role];
+            setMessages([
+              {
+                id: `welcome-${Date.now()}`,
+                role: "assistant",
+                content: config.welcome,
+              },
+            ]);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load user role for AI concierge:", err);
+      }
+    }
+    fetchUserRole();
+  }, []);
 
   // Auto-scroll to bottom of chat
   const scrollToBottom = () => {
@@ -143,8 +210,7 @@ export default function NookConciergeChat() {
       {
         id: `welcome-${Date.now()}`,
         role: "assistant",
-        content:
-          "Conversation restarted. How can I help you discover and reserve great dining today?",
+        content: roleConfig.welcome,
       },
     ]);
   };
@@ -169,8 +235,12 @@ export default function NookConciergeChat() {
               <Bot className="w-5 h-5 text-black" />
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-black animate-pulse" />
             </div>
-            <span className="tracking-tight hidden sm:inline">Ask Nook Concierge</span>
-            <span className="tracking-tight sm:hidden">AI Concierge</span>
+            <span className="tracking-tight hidden sm:inline">
+              {userRole === "HOST" ? "Host Copilot" : userRole === "MANAGER" ? "Floor Assistant" : "Ask Nook Concierge"}
+            </span>
+            <span className="tracking-tight sm:hidden">
+              {userRole === "HOST" ? "Host AI" : userRole === "MANAGER" ? "Floor AI" : "AI Concierge"}
+            </span>
             <Sparkles className="w-3.5 h-3.5 text-black/80 animate-spin-slow" />
           </button>
         </div>
@@ -196,12 +266,12 @@ export default function NookConciergeChat() {
                 <div className="flex items-center gap-1.5">
                   <h3 className="font-black text-sm tracking-tight">Nook Concierge</h3>
                   <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-tangerine-500/20 text-tangerine-400 border border-tangerine-500/30">
-                    AI Agent
+                    {roleConfig.badge}
                   </span>
                 </div>
                 <p className="text-[10px] text-neutral-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Real-time menus, policies & live tables</span>
+                  <span>{userName ? `${userName} • ` : ""}{roleConfig.subtitle}</span>
                 </p>
               </div>
             </div>
@@ -299,10 +369,10 @@ export default function NookConciergeChat() {
           {messages.length <= 1 && (
             <div className="px-4 py-2 border-t border-neutral-800/50 bg-neutral-950/50">
               <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                Suggested Inquiries
+                Suggested Actions ({userRole === "HOST" ? "Host" : userRole === "MANAGER" ? "Manager" : "Diner"})
               </span>
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
-                {QUICK_SUGGESTIONS.map((suggestion, idx) => (
+                {roleConfig.suggestions.map((suggestion, idx) => (
                   <button
                     key={idx}
                     onClick={() => handleSendMessage(suggestion)}
@@ -328,7 +398,7 @@ export default function NookConciergeChat() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="e.g. Find pet-friendly Italian dinner for 2 tonight..."
+              placeholder={roleConfig.placeholder}
               className="flex-1 bg-neutral-950 border border-neutral-800 text-white text-xs px-3.5 py-2.5 rounded-xl outline-none focus:border-tangerine-500 transition-colors placeholder:text-neutral-500"
             />
             <button

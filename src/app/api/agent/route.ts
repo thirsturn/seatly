@@ -6,13 +6,63 @@ import {
   searchDiningKnowledge,
   checkTableAvailability,
   bookTable,
+  getRestaurantMetrics,
+  manageGuestArrival,
 } from "@/lib/agent/tools";
 
 export const maxDuration = 60; // 60 seconds timeout for agent reasoning
 
 // Fallback search when external AI key is not yet configured in .env
-async function generateDatabaseFallbackResponse(userPrompt: string): Promise<string> {
+async function generateDatabaseFallbackResponse(userPrompt: string, role: string, userId?: string): Promise<string> {
   const promptLower = userPrompt.toLowerCase();
+
+  // If HOST or MANAGER role asking for stats, performance, or reservations
+  if ((role === "HOST" || role === "MANAGER" || role === "ADMIN") && (promptLower.includes("stat") || promptLower.includes("performance") || promptLower.includes("metric") || promptLower.includes("today") || promptLower.includes("booking") || promptLower.includes("occupancy") || promptLower.includes("no-show"))) {
+    const todayStr = new Date().toISOString().split("T")[0];
+    const startOfDay = new Date(`${todayStr}T00:00:00Z`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
+
+    const whereClause: {
+      ownerId?: string;
+      managerId?: string;
+    } = {};
+    if (role === "HOST" && userId) whereClause.ownerId = userId;
+    if (role === "MANAGER" && userId) whereClause.managerId = userId;
+
+    const managedRestaurants = await prisma.restaurant.findMany({
+      where: whereClause,
+      include: {
+        tables: { where: { isActive: true } },
+        reservations: {
+          where: { startTime: { gte: startOfDay, lte: endOfDay } },
+          include: { table: true },
+        },
+      },
+    });
+
+    if (managedRestaurants.length > 0) {
+      const summaries = managedRestaurants.map((venue) => {
+        const reservations = venue.reservations;
+        const confirmed = reservations.filter((r) => r.status === "CONFIRMED").length;
+        const seated = reservations.filter((r) => r.status === "SEATED").length;
+        const noShows = reservations.filter((r) => r.status === "NO_SHOW").length;
+        const totalTables = venue.tables.length;
+        const totalSeats = venue.tables.reduce((sum, t) => sum + t.maxGuests, 0);
+
+        return [
+          `📊 **${venue.name}** (${venue.city}) — Today's Overview:`,
+          `  - Active Tables: **${totalTables} tables** (${totalSeats} total seat capacity)`,
+          `  - Total Bookings: **${reservations.length}** (✅ ${seated} seated, ⏳ ${confirmed} upcoming, ⚠️ ${noShows} no-shows)`,
+        ].join("\n");
+      });
+
+      return [
+        `Here is your ${role === "HOST" ? "Host Portfolio" : "Manager Floor"} briefing for today:\n`,
+        summaries.join("\n\n"),
+        `\nTip: You can manage reservations directly on your dashboard or ask me to check in guests or flag no-shows!`,
+      ].join("\n");
+    }
+  }
 
   // Detect amenities and intents
   const wantsPet = promptLower.includes("pet") || promptLower.includes("dog") || promptLower.includes("cat");
@@ -195,19 +245,36 @@ export async function POST(req: Request) {
       process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
       process.env.GEMINI_API_KEY;
 
+    // 1. Get current logged in user (if any) to assist personalized bookings
+    const session = await getSession();
+    const role = session?.role || "GUEST";
+
     // If external AI key is not yet provided, gracefully answer from live database in 100% English!
     if (!apiKey) {
-      const fallbackText = await generateDatabaseFallbackResponse(userPrompt);
+      const fallbackText = await generateDatabaseFallbackResponse(userPrompt, role, session?.id);
       return new Response(fallbackText, {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     }
 
-    // 1. Get current logged in user (if any) to assist personalized bookings
-    const session = await getSession();
-    const userContext = session
-      ? `Active Authenticated Diner: Name: "${session.name}", Email: "${session.email}", User ID: "${session.id}".`
-      : "Guest User: Not signed in yet. Please politely ask for their name and contact phone number when booking.";
+    let userRoleInstructions = "";
+    if (role === "HOST") {
+      userRoleInstructions = `
+The user is a RESTAURANT HOST (Owner):
+- Name: "${session?.name}", Host ID: "${session?.id}".
+- Help them oversee restaurant performance, view booking metrics, table layouts, menu details, and policies.
+- You have access to "getRestaurantMetrics" to summarize today's reservations, seated counts, and table occupancy across their venues.`;
+    } else if (role === "MANAGER") {
+      userRoleInstructions = `
+The user is a RESTAURANT MANAGER (Floor Operations):
+- Name: "${session?.name}", Manager ID: "${session?.id}".
+- Help them run floor operations, monitor today's incoming table reservations, check in arrived diners, and flag no-shows after the 15-minute grace period.
+- You have access to "getRestaurantMetrics" and "manageGuestArrival" (seat diner or mark no-show).`;
+    } else {
+      userRoleInstructions = session
+        ? `The user is an Authenticated Diner (Guest): Name: "${session.name}", Email: "${session.email}", User ID: "${session.id}".`
+        : `The user is a Guest Diner: Not signed in yet. Politely ask for their name and contact phone number when booking.`;
+    }
 
     // 2. Configure Google Generative AI
     const google = createGoogleGenerativeAI({ apiKey });
@@ -217,12 +284,12 @@ export async function POST(req: Request) {
 You are "Nook Concierge", the official intelligent table booking and hospitality assistant for the Nook platform.
 
 STRICT LANGUAGE RULE:
-- ALL your responses, explanations, greetings, and table confirmations MUST be in clear, natural, and polite ENGLISH.
+- ALL your responses, explanations, greetings, and confirmations MUST be in clear, natural, and polite ENGLISH.
 - Never output raw errors or stack traces to the user.
 
 Current Context:
 - Today's date is: ${new Date().toISOString().split("T")[0]}
-- ${userContext}
+- ${userRoleInstructions}
 
 Your Capabilities & Tools:
 1. "searchDiningKnowledge":
@@ -238,15 +305,17 @@ Your Capabilities & Tools:
    - Requires: restaurantId, tableId, date (YYYY-MM-DD), timeSlot (HH:mm), guestCount, guestName, and guestPhone.
    - When confirmed, share the confirmation details, the generated QR Token, and provide the direct pass link: "/bookings?id=<reservationId>".
 
+4. "getRestaurantMetrics" (For Hosts & Managers):
+   - Access real-time booking statistics, seated counts, and occupancy for owned or managed restaurants.
+
+5. "manageGuestArrival" (For Managers):
+   - Check-in/seat diners or flag overdue reservations as NO_SHOW to free table capacity.
+
 Behavioral Guidelines:
-- Politeness: Welcome diners with a warm and refined hospitality tone.
+- Role Awareness: Adapt your tone and focus depending on whether the user is a Diner, a Restaurant Host, or a Restaurant Manager.
+- Politeness: Welcome users with a warm, refined hospitality tone.
 - Dietary Safety: If a diner mentions an allergy (e.g. peanuts, gluten), always check and highlight peanut-free or gluten-free options and assure them of safety.
-- Booking confirmation: Before calling "bookTable", ensure you have:
-  1. Selected restaurant & table
-  2. Date & Time
-  3. Number of guests
-  4. Guest Name & Contact Phone number
-  If anything is missing, politely ask the user for it in English.
+- Booking confirmation: Before calling "bookTable", ensure you have restaurant & table, date & time, number of guests, guest name and phone.
 - Formatting: Format dishes, prices (in LKR), addresses, and table zones using clean Markdown bullet points and bold text so it is easy to read.
 `.trim();
 
@@ -259,6 +328,8 @@ Behavioral Guidelines:
         searchDiningKnowledge,
         checkTableAvailability,
         bookTable,
+        getRestaurantMetrics,
+        manageGuestArrival,
       },
       stopWhen: isStepCount(6),
     });

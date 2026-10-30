@@ -545,3 +545,165 @@ export const bookTable = tool({
     }
   },
 });
+
+// ─────────────────────────────────────────────────────────────
+// TOOL 4: GET RESTAURANT METRICS (FOR HOSTS & MANAGERS)
+// ─────────────────────────────────────────────────────────────
+export const getRestaurantMetrics = tool({
+  description:
+    "Get operational metrics for restaurants owned or managed by the user: total bookings today, seated diners, upcoming reservations, capacity utilization, and pending no-shows.",
+  inputSchema: z.object({
+    restaurantId: z.string().optional().describe("Specific restaurant ID (optional if user manages only one)"),
+    date: z.string().optional().describe("Date in YYYY-MM-DD format (defaults to today)"),
+  }),
+  execute: async ({ restaurantId, date }) => {
+    try {
+      const todayStr = date || new Date().toISOString().split("T")[0];
+      const startOfDay = new Date(`${todayStr}T00:00:00Z`);
+      const endOfDay = new Date(`${todayStr}T23:59:59.999Z`);
+
+      const whereClause: {
+        id?: string;
+      } = {};
+      if (restaurantId) whereClause.id = restaurantId;
+
+      const restaurants = await prisma.restaurant.findMany({
+        where: whereClause,
+        include: {
+          tables: { where: { isActive: true } },
+          zones: true,
+          reservations: {
+            where: {
+              startTime: { gte: startOfDay, lte: endOfDay },
+            },
+            include: {
+              table: true,
+            },
+          },
+        },
+        take: 5,
+      });
+
+      if (restaurants.length === 0) {
+        return { success: false, message: "No matching restaurants found." };
+      }
+
+      const summaries = restaurants.map((r) => {
+        const totalTables = r.tables.length;
+        const totalSeats = r.tables.reduce((sum, t) => sum + t.maxGuests, 0);
+        const dayReservations = r.reservations;
+
+        const confirmed = dayReservations.filter((res) => res.status === "CONFIRMED");
+        const seated = dayReservations.filter((res) => res.status === "SEATED");
+        const completed = dayReservations.filter((res) => res.status === "COMPLETED");
+        const noShows = dayReservations.filter((res) => res.status === "NO_SHOW");
+        const cancelled = dayReservations.filter((res) => res.status === "CANCELLED");
+
+        // Check overdue (> 15 mins late)
+        const now = Date.now();
+        const overdue = confirmed.filter((res) => now > new Date(res.startTime).getTime() + 15 * 60000);
+
+        return {
+          id: r.id,
+          name: r.name,
+          city: r.city,
+          date: todayStr,
+          totalTables,
+          totalSeats,
+          totalBookingsToday: dayReservations.length,
+          confirmedCount: confirmed.length,
+          seatedCount: seated.length,
+          completedCount: completed.length,
+          noShowsCount: noShows.length,
+          cancelledCount: cancelled.length,
+          overdueUnseatedCount: overdue.length,
+          activeTablesCount: totalTables,
+          zonesCount: r.zones.length,
+        };
+      });
+
+      return {
+        success: true,
+        date: todayStr,
+        restaurants: summaries,
+      };
+    } catch (err: unknown) {
+      console.error("getRestaurantMetrics error:", err);
+      return { success: false, error: err instanceof Error ? err.message : "Failed to load metrics." };
+    }
+  },
+});
+
+// ─────────────────────────────────────────────────────────────
+// TOOL 5: QUICK GUEST CHECK-IN & NO-SHOW MANAGEMENT (FOR MANAGERS)
+// ─────────────────────────────────────────────────────────────
+export const manageGuestArrival = tool({
+  description:
+    "Check-in a diner by reservation ID or token, or mark an overdue diner as NO_SHOW to free table capacity immediately.",
+  inputSchema: z.object({
+    action: z.enum(["SEAT_GUEST", "MARK_NO_SHOW"]).describe("Whether to seat the guest or mark as no-show"),
+    reservationId: z.string().describe("The ID of the reservation"),
+  }),
+  execute: async ({ action, reservationId }) => {
+    try {
+      const reservation = await prisma.reservation.findUnique({
+        where: { id: reservationId },
+        include: {
+          restaurant: { select: { name: true, ownerId: true, managerId: true } },
+          table: true,
+        },
+      });
+
+      if (!reservation) {
+        return { success: false, error: "Reservation not found." };
+      }
+
+      if (action === "SEAT_GUEST") {
+        await prisma.reservation.update({
+          where: { id: reservationId },
+          data: { status: "SEATED" },
+        });
+
+        if (reservation.guestId) {
+          await createSystemNotification({
+            userId: reservation.guestId,
+            title: "Welcome! You are Seated 🥂",
+            message: `You are now checked in at ${reservation.restaurant.name}, Table ${reservation.table.label}. Enjoy your dining experience!`,
+            type: "SEATED",
+            link: "/bookings",
+          });
+        }
+
+        return {
+          success: true,
+          status: "SEATED",
+          message: `Guest ${reservation.guestName} has been checked in and seated at Table "${reservation.table.label}".`,
+        };
+      } else {
+        await prisma.reservation.update({
+          where: { id: reservationId },
+          data: { status: "NO_SHOW" },
+        });
+
+        if (reservation.guestId) {
+          await createSystemNotification({
+            userId: reservation.guestId,
+            title: "Reservation Marked No-Show ⚠️",
+            message: `Your booking at ${reservation.restaurant.name} was marked as No-Show and Table ${reservation.table.label} was released.`,
+            type: "SYSTEM",
+            link: "/bookings",
+          });
+        }
+
+        return {
+          success: true,
+          status: "NO_SHOW",
+          message: `Reservation for ${reservation.guestName} marked as NO-SHOW. Table "${reservation.table.label}" has been freed immediately.`,
+        };
+      }
+    } catch (err: unknown) {
+      console.error("manageGuestArrival error:", err);
+      return { success: false, error: err instanceof Error ? err.message : "Failed to execute guest arrival action." };
+    }
+  },
+});
