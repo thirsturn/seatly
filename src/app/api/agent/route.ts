@@ -46,7 +46,10 @@ async function generateDatabaseFallbackResponse(userPrompt: string, role: string
     const managedRestaurants = await prisma.restaurant.findMany({
       where: whereClause,
       include: {
-        tables: { where: { isActive: true } },
+        tables: { where: { isActive: true }, include: { zone: true } },
+        zones: { include: { tables: { where: { isActive: true } } } },
+        menuCategories: { include: { menuItems: true } },
+        policy: true,
         reservations: {
           where: { startTime: { gte: startOfDay, lte: endOfDay } },
           include: { table: true },
@@ -57,7 +60,7 @@ async function generateDatabaseFallbackResponse(userPrompt: string, role: string
     if (managedRestaurants.length > 0) {
       const now = Date.now();
 
-      // Specifically checking overdue arrivals
+      // 1. SPECIFIC CHECK: Overdue arrivals
       if (promptLower.includes("overdue") || promptLower.includes("late")) {
         const overdueList: string[] = [];
         managedRestaurants.forEach((venue) => {
@@ -67,7 +70,7 @@ async function generateDatabaseFallbackResponse(userPrompt: string, role: string
           if (overdue.length > 0) {
             overdue.forEach((res) => {
               const start = new Date(res.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-              overdueList.push(`• **${res.guestName}** (${res.guestCount} guests) — Scheduled for **${start}** at Table **${res.table.label}** (${res.restaurantId})`);
+              overdueList.push(`• **${res.guestName}** (${res.guestCount} guests) — Scheduled for **${start}** at Table **${res.table.label}**`);
             });
           }
         });
@@ -75,18 +78,115 @@ async function generateDatabaseFallbackResponse(userPrompt: string, role: string
         if (overdueList.length === 0) {
           return [
             `✅ **All clear!** There are currently **no overdue arrivals** (>15 minutes late) for your tables today.`,
-            `All booked guests have either been seated or their reservation time has not exceeded the 15-minute grace period.`,
-            `\nYou can monitor arriving guests and view live table occupancy directly on your dashboard.`,
+            `All booked guests have either arrived/been seated or their reservation has not yet exceeded the 15-minute grace period.`,
+            `\nYou can track live table status directly on your dashboard.`,
           ].join("\n");
         } else {
           return [
             `⚠️ **Overdue Reservations Alert (>15 minutes late):**`,
             ...overdueList,
-            `\nWould you like me to flag any of these guests as **No-Show** to immediately free up their table for walk-ins?`,
+            `\nWould you like me to flag any of these bookings as **No-Show** to immediately free up their table for walk-ins?`,
           ].join("\n");
         }
       }
 
+      // 2. SPECIFIC CHECK: How to check in or mark no-show instructions
+      if (promptLower.includes("check in") || promptLower.includes("check-in")) {
+        return [
+          `🛎️ **Guest Check-In Guide:**`,
+          `1. **Via Dashboard**: On your Manager Dashboard, locate the diner's reservation card under "Today's Reservations" and click the **"Mark Seated"** button.`,
+          `2. **Via QR Scanner**: Ask the diner for their digital pass QR code and use the top navigation "Scan Pass" camera to verify and seat them instantly.`,
+          `3. **Automatic table release**: Seating the diner updates table status to "Occupied" in real-time.`,
+        ].join("\n");
+      }
+
+      if (promptLower.includes("no-show") || promptLower.includes("noshow")) {
+        return [
+          `⚠️ **No-Show Policy & Management:**`,
+          `• Guests have a **15-minute grace period** after their reservation start time.`,
+          `• If they fail to arrive, an **"OVERDUE"** badge appears on their reservation card.`,
+          `• Click **"Mark No-Show"** on the card to immediately cancel the pass, alert the diner, and return the table to "Vacant" for walk-ins.`,
+        ].join("\n");
+      }
+
+      // 3. SPECIFIC CHECK: Table capacity and zone distribution (for Hosts)
+      if (promptLower.includes("capacity") || promptLower.includes("zone") || promptLower.includes("distribution")) {
+        const zoneDetails = managedRestaurants.map((venue) => {
+          const zoneBreakdowns = venue.zones.map((z) => {
+            const tableCount = z.tables.length;
+            const seatSum = z.tables.reduce((sum, t) => sum + t.maxGuests, 0);
+            return `    - **${z.name} Zone**: ${tableCount} tables (${seatSum} total seats)`;
+          });
+
+          const totalTables = venue.tables.length;
+          const totalSeats = venue.tables.reduce((sum, t) => sum + t.maxGuests, 0);
+
+          return [
+            `🪑 **${venue.name}** (${venue.city}) Seating Distribution:`,
+            `  - Total Floor Capacity: **${totalTables} active tables** / **${totalSeats} total seats**`,
+            ...zoneBreakdowns,
+          ].join("\n");
+        });
+
+        return [
+          `Here is the table capacity and zone distribution for your venue(s):\n`,
+          zoneDetails.join("\n\n"),
+          `\nTip: You can edit zones and tables at any time in **Host > Table Matrix**.`,
+        ].join("\n");
+      }
+
+      // 4. SPECIFIC CHECK: Menu dishes, ingredients, allergen flags
+      if (promptLower.includes("menu") || promptLower.includes("dish") || promptLower.includes("allergen") || promptLower.includes("signature")) {
+        const menuDetails = managedRestaurants.map((venue) => {
+          const allItems = venue.menuCategories.flatMap((c) => c.menuItems);
+          const veganCount = allItems.filter((i) => i.isVegan).length;
+          const halalCount = allItems.filter((i) => i.isHalal).length;
+          const glutenFreeCount = allItems.filter((i) => i.isGlutenFree).length;
+          const peanutFreeCount = allItems.filter((i) => i.isPeanutFree).length;
+
+          const topDishes = allItems
+            .slice(0, 4)
+            .map((i) => `    - **${i.name}** (LKR ${i.price}) ${i.isVegan ? "🌿 Vegan" : ""} ${i.isGlutenFree ? "🌾 GF" : ""}`)
+            .join("\n");
+
+          return [
+            `🍽️ **${venue.name}** Menu & Allergen Profile:`,
+            `  - Total Active Items: **${allItems.length} dishes** across ${venue.menuCategories.length} categories`,
+            `  - Dietary Flags: 🌿 ${veganCount} Vegan • 🥩 ${halalCount} Halal • 🌾 ${glutenFreeCount} Gluten-Free • 🚫🥜 ${peanutFreeCount} Peanut-Safe`,
+            topDishes ? `  - Featured Dishes:\n${topDishes}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+        });
+
+        return [
+          `Here is your menu and dietary compliance overview:\n`,
+          menuDetails.join("\n\n"),
+          `\nTip: You can update prices and dietary tags under **Host > Menu & Policy Manager**.`,
+        ].join("\n");
+      }
+
+      // 5. SPECIFIC CHECK: Parking, Corkage and Venue Policies
+      if (promptLower.includes("policy") || promptLower.includes("parking") || promptLower.includes("corkage") || promptLower.includes("pet")) {
+        const policyDetails = managedRestaurants.map((venue) => {
+          const p = venue.policy;
+          return [
+            `🚗 **${venue.name}** Operating Policies:`,
+            `  - Parking: ${p?.hasParking ? `✅ Available (${p.parkingDetails || "On-site"})` : "🚗 Street Parking"}`,
+            `  - Pet-Friendly: ${p?.isPetFriendly ? `🐾 Pets Welcome (${p.petPolicyDetails || "Outdoor & patio allowed"})` : "🚫 No pets"}`,
+            `  - Corkage / BYOB: ${p?.corkageFeeAllowed ? `🍷 Allowed (${p.corkageFeeDetails || "Corkage fee applies"})` : "🚫 Outside beverages prohibited"}`,
+            `  - Dress Code: 👔 ${p?.dressCode || "Casual"}`,
+          ].join("\n");
+        });
+
+        return [
+          `Here are your current dining policies & guest amenities:\n`,
+          policyDetails.join("\n\n"),
+          `\nTip: Diners see these policies directly in the Concierge search and venue page.`,
+        ].join("\n");
+      }
+
+      // 6. GENERAL METRICS & RESERVATION STATS (Default for Host / Manager metrics)
       const summaries = managedRestaurants.map((venue) => {
         const reservations = venue.reservations;
         const confirmed = reservations.filter((r) => r.status === "CONFIRMED");
