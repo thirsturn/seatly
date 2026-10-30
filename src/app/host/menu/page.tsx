@@ -5,7 +5,7 @@ import VenueSwitcher from "@/components/host/VenueSwitcher";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { UtensilsCrossed, ShieldCheck, PlusCircle, ArrowLeft } from "lucide-react";
+import { UtensilsCrossed, PlusCircle, ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 

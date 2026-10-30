@@ -17,14 +17,12 @@ import {
   Plus,
   Trash2,
   Edit2,
-  Check,
   X,
   Car,
   Dog,
   Wine,
   Shirt,
   HelpCircle,
-  Sparkles,
   AlertCircle,
   Save,
   CheckCircle2,
@@ -348,7 +346,7 @@ export default function HostMenuPolicyManager({
             <div>
               <h3 className="text-base font-bold text-white">Menu Categories</h3>
               <p className="text-xs text-neutral-400">
-                Organize your dining menu into courses (e.g. Starters, Main Course, Desserts, Cocktails).
+                Organize the dining menu for {restaurantName} into courses (e.g. Starters, Main Course, Desserts, Cocktails).
               </p>
             </div>
 
@@ -394,7 +392,7 @@ export default function HostMenuPolicyManager({
               <UtensilsCrossed className="w-8 h-8 text-neutral-600 mx-auto" />
               <p className="text-sm font-semibold text-neutral-300">No menu categories yet.</p>
               <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                Click "Add Category" above to create courses like Starters, Mains, and Desserts.
+                Click &quot;Add Category&quot; above to create courses like Starters, Mains, and Desserts.
               </p>
             </div>
           ) : (
@@ -437,7 +435,7 @@ export default function HostMenuPolicyManager({
                   <div className="p-4 sm:p-5">
                     {cat.menuItems.length === 0 ? (
                       <p className="text-xs text-neutral-500 italic py-4 text-center">
-                        No food items in this category yet. Click "+ Add Item" to add delicious dishes!
+                        No food items in this category yet. Click &quot;+ Add Item&quot; to add delicious dishes!
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
