@@ -12,26 +12,38 @@ export const maxDuration = 60; // 60 seconds timeout for agent reasoning
 
 // Fallback search when external AI key is not yet configured in .env
 async function generateDatabaseFallbackResponse(userPrompt: string): Promise<string> {
-  const cleanPrompt = userPrompt.toLowerCase().replace(/restaurants?|in|at|find|show|me|venues?/gi, "").trim();
+  const promptLower = userPrompt.toLowerCase();
 
-  const venues = await prisma.restaurant.findMany({
+  // Detect amenities and intents
+  const wantsPet = promptLower.includes("pet") || promptLower.includes("dog") || promptLower.includes("cat");
+  const wantsParking = promptLower.includes("parking") || promptLower.includes("car");
+  const wantsCorkage = promptLower.includes("corkage") || promptLower.includes("byob");
+  const wantsVegan = promptLower.includes("vegan");
+  const wantsHalal = promptLower.includes("halal");
+  const wantsGlutenFree = promptLower.includes("gluten");
+  const wantsPeanutFree = promptLower.includes("peanut");
+
+  // Clean prompt for general text search
+  const cleanPrompt = promptLower
+    .replace(/restaurants?|venues?|spots?|places?|in|at|find|show|me|is|there|any|with|for|a|an|the/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Extract candidate search terms
+  const searchWords = cleanPrompt ? cleanPrompt.split(" ").filter((w) => w.length > 2) : [];
+
+  // 1. Query approved restaurants
+  const allVenues = await prisma.restaurant.findMany({
     where: {
       status: "APPROVED",
-      ...(cleanPrompt
-        ? {
-            OR: [
-              { city: { contains: cleanPrompt, mode: "insensitive" } },
-              { cuisine: { contains: cleanPrompt, mode: "insensitive" } },
-              { name: { contains: cleanPrompt, mode: "insensitive" } },
-              { vibes: { contains: cleanPrompt, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      ...(wantsPet ? { policy: { isPetFriendly: true } } : {}),
+      ...(wantsParking ? { policy: { hasParking: true } } : {}),
+      ...(wantsCorkage ? { policy: { corkageFeeAllowed: true } } : {}),
     },
     include: {
       menuCategories: {
         include: {
-          menuItems: { where: { isAvailable: true }, take: 3 },
+          menuItems: { where: { isAvailable: true } },
         },
       },
       policy: true,
@@ -41,10 +53,75 @@ async function generateDatabaseFallbackResponse(userPrompt: string): Promise<str
         },
       },
     },
-    take: 4,
+    take: 10,
   });
 
-  if (venues.length === 0) {
+  // Filter or rank based on dietary and query keywords
+  let matchedVenues = allVenues;
+
+  if (wantsPet) {
+    // Also include venues that have 'pet' in their vibes JSON even if policy record isn't filled
+    const petVibeVenues = await prisma.restaurant.findMany({
+      where: {
+        status: "APPROVED",
+        vibes: { contains: "pet", mode: "insensitive" },
+      },
+      include: {
+        menuCategories: {
+          include: {
+            menuItems: { where: { isAvailable: true } },
+          },
+        },
+        policy: true,
+        zones: {
+          include: {
+            tables: { where: { isActive: true } },
+          },
+        },
+      },
+      take: 10,
+    });
+
+    const combinedMap = new Map();
+    [...matchedVenues, ...petVibeVenues].forEach((v) => combinedMap.set(v.id, v));
+    matchedVenues = Array.from(combinedMap.values());
+  }
+
+  // If search words exist (e.g. city "kandy" or cuisine "italian"), filter further if matches found
+  if (searchWords.length > 0) {
+    const wordMatches = matchedVenues.filter((venue) => {
+      const targetStr = `${venue.name} ${venue.city} ${venue.cuisine} ${venue.vibes} ${venue.description}`.toLowerCase();
+      return searchWords.some((word) => targetStr.includes(word));
+    });
+
+    if (wordMatches.length > 0) {
+      matchedVenues = wordMatches;
+    }
+  }
+
+  // Dietary filter
+  if (wantsVegan) {
+    matchedVenues = matchedVenues.filter((v) =>
+      v.menuCategories.some((c) => c.menuItems.some((m) => m.isVegan))
+    );
+  }
+  if (wantsHalal) {
+    matchedVenues = matchedVenues.filter((v) =>
+      v.menuCategories.some((c) => c.menuItems.some((m) => m.isHalal))
+    );
+  }
+  if (wantsGlutenFree) {
+    matchedVenues = matchedVenues.filter((v) =>
+      v.menuCategories.some((c) => c.menuItems.some((m) => m.isGlutenFree))
+    );
+  }
+  if (wantsPeanutFree) {
+    matchedVenues = matchedVenues.filter((v) =>
+      v.menuCategories.some((c) => c.menuItems.some((m) => m.isPeanutFree))
+    );
+  }
+
+  if (matchedVenues.length === 0) {
     const popularVenues = await prisma.restaurant.findMany({
       where: { status: "APPROVED" },
       select: { name: true, city: true, cuisine: true },
@@ -63,13 +140,22 @@ async function generateDatabaseFallbackResponse(userPrompt: string): Promise<str
     ].join("\n");
   }
 
-  const results = venues.map((venue) => {
+  const results = matchedVenues.slice(0, 4).map((venue) => {
     const items = venue.menuCategories.flatMap((c) => c.menuItems);
-    const sampleDishes = items.length > 0
-      ? `  - Signature dishes: ${items.map((i) => `${i.name} (LKR ${i.price})`).join(", ")}`
+    const sampleDishes =
+      items.length > 0
+        ? `  - Signature dishes: ${items
+            .slice(0, 3)
+            .map((i) => `${i.name} (LKR ${i.price})`)
+            .join(", ")}`
+        : "";
+    const parkingInfo = venue.policy?.hasParking
+      ? `🚗 Parking: ${venue.policy.parkingDetails || "Available"}`
+      : "🚗 Parking: Street Parking";
+    const isPet = venue.policy?.isPetFriendly || venue.vibes.includes("pet");
+    const petInfo = isPet
+      ? `🐾 Pet-Friendly: ${venue.policy?.petPolicyDetails || "Pets Welcome"}`
       : "";
-    const parkingInfo = venue.policy?.hasParking ? "🚗 Parking Available" : "🚗 Street Parking";
-    const petInfo = venue.policy?.isPetFriendly ? "🐾 Pet-Friendly" : "";
     const amenities = [parkingInfo, petInfo].filter(Boolean).join(" • ");
     const zones = venue.zones.map((z) => z.name).join(", ");
 
