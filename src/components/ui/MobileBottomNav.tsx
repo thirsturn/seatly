@@ -6,6 +6,7 @@ import { Compass, Ticket, Store, ShieldCheck } from "lucide-react";
 
 import { useState, useEffect } from "react";
 import { getCurrentUser } from "@/app/actions/auth";
+import NotificationBell from "@/components/ui/NotificationBell";
 
 interface NavItem {
   name: string;
@@ -111,7 +112,12 @@ export default function MobileBottomNav() {
             </Link>
           );
         })}
-      </nav>
+        {role && (
+            <div className="flex-1 flex flex-col items-center justify-center py-1">
+              <NotificationBell />
+            </div>
+          )}
+        </nav>
     </div>
   );
 }
