@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from "react";
 import { markReservationNoShow } from "@/app/actions/booking";
 import { useToast } from "@/components/ui/ToastProvider";
-import { PhoneCall, AlertTriangle, UserX, CheckCircle2, Clock } from "lucide-react";
+import { PhoneCall, AlertTriangle, UserX, Clock } from "lucide-react";
 
 export interface ReservationCardData {
   id: string;
@@ -36,7 +36,6 @@ export default function ManagerReservationCard({ reservation }: ManagerReservati
   const now = Date.now();
   const startTimeMs = start.getTime();
   const isPastGracePeriod = status === "CONFIRMED" && now > startTimeMs + 15 * 60000;
-  const isUpcoming = status === "CONFIRMED" && now <= startTimeMs + 15 * 60000;
 
   const handleMarkNoShow = () => {
     if (

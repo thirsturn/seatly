@@ -35,7 +35,7 @@ export default function NookConciergeChat() {
       id: "welcome-1",
       role: "assistant",
       content:
-        "ආයුබෝවන්! මම **Nook AI Concierge**. ඔබට අවශ්‍ය කෑම වර්ග, අසාත්මිකතා (Allergens), විශේෂ Dining Policies (Parking, Pets, Corkage) හෝ අවන්හල් මේස වෙන්කරවා ගැනීම පිළිබඳව ඕනෑම දෙයක් මගෙන් විමසන්න!",
+        "Hello! I am your **Nook Dining Concierge**. I can help you find restaurants, check dietary needs (Vegan, Halal, Gluten-Free), review dining policies (Parking, Pets, Corkage), and instantly book tables with scannable passes. How may I assist you today?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -82,7 +82,6 @@ export default function NookConciergeChat() {
     ]);
 
     try {
-      // Map history to AI format
       const payloadMessages = newHistory.map((m) => ({
         role: m.role,
         content: m.content,
@@ -95,8 +94,7 @@ export default function NookConciergeChat() {
       });
 
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || `Request failed with status ${res.status}`);
+        throw new Error("Unable to connect to concierge service.");
       }
 
       if (!res.body) {
@@ -122,16 +120,15 @@ export default function NookConciergeChat() {
           )
         );
       }
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to get response from AI Concierge.";
-
+    } catch {
+      // Friendly, professional English fallback - never show raw technical error messages
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === assistantMessageId
             ? {
                 ...msg,
-                content: `⚠️ සමාවෙන්න, දෝෂයක් සිදු විය: ${errorMessage}\n\nකරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.`,
+                content:
+                  "I'm temporarily experiencing connectivity issues. You can explore our live dining venues directly on the explore page, or try asking your question again in a moment.",
               }
             : msg
         )
@@ -147,7 +144,7 @@ export default function NookConciergeChat() {
         id: `welcome-${Date.now()}`,
         role: "assistant",
         content:
-          "සංවාදය නැවත ආරම්භ කරන ලදී. ඔබට අද අවශ්‍ය අවන්හල හෝ කෑම බීම විස්තර පිළිබඳව මට කියන්න!",
+          "Conversation restarted. How can I help you discover and reserve great dining today?",
       },
     ]);
   };
@@ -165,7 +162,7 @@ export default function NookConciergeChat() {
         <div className="fixed bottom-20 md:bottom-6 right-5 z-40">
           <button
             onClick={() => setIsOpen(true)}
-            aria-label="Open Nook AI Concierge"
+            aria-label="Open Nook Concierge"
             className="group relative flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-tangerine-500 via-orange-500 to-amber-500 text-black font-black text-xs shadow-2xl shadow-tangerine-500/30 hover:scale-105 active:scale-95 transition-all duration-300 border border-tangerine-400/50"
           >
             <div className="relative">
@@ -173,7 +170,7 @@ export default function NookConciergeChat() {
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-black animate-pulse" />
             </div>
             <span className="tracking-tight hidden sm:inline">Ask Nook Concierge</span>
-            <span className="tracking-tight sm:hidden">AI Assistant</span>
+            <span className="tracking-tight sm:hidden">AI Concierge</span>
             <Sparkles className="w-3.5 h-3.5 text-black/80 animate-spin-slow" />
           </button>
         </div>
@@ -193,7 +190,7 @@ export default function NookConciergeChat() {
             <div className="flex items-center gap-3">
               <div className="relative p-2 rounded-xl bg-gradient-to-br from-tangerine-500/20 to-orange-500/10 border border-tangerine-500/30">
                 <Bot className="w-5 h-5 text-tangerine-400" />
-                <span className="absolute 1 -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400" />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
@@ -231,7 +228,7 @@ export default function NookConciergeChat() {
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-1.5 rounded-lg hover:bg-neutral-800 hover:text-white transition-colors"
-                title="Close Assistant"
+                title="Close Concierge"
               >
                 <ChevronDown className="w-5 h-5" />
               </button>
@@ -291,7 +288,7 @@ export default function NookConciergeChat() {
             {isLoading && (
               <div className="flex items-center gap-2 text-neutral-400 text-[11px] italic animate-pulse pl-1">
                 <Bot className="w-3.5 h-3.5 text-tangerine-400" />
-                <span>Nook AI is checking menus, policies and live tables...</span>
+                <span>Nook Concierge is checking menus, policies and live tables...</span>
               </div>
             )}
 
@@ -302,7 +299,7 @@ export default function NookConciergeChat() {
           {messages.length <= 1 && (
             <div className="px-4 py-2 border-t border-neutral-800/50 bg-neutral-950/50">
               <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1.5">
-                Suggested Prompts
+                Suggested Inquiries
               </span>
               <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
                 {QUICK_SUGGESTIONS.map((suggestion, idx) => (
@@ -331,14 +328,14 @@ export default function NookConciergeChat() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="උදා: හෙට රෑ 8ට 2කට මේසයක්..."
+              placeholder="e.g. Find pet-friendly Italian dinner for 2 tonight..."
               className="flex-1 bg-neutral-950 border border-neutral-800 text-white text-xs px-3.5 py-2.5 rounded-xl outline-none focus:border-tangerine-500 transition-colors placeholder:text-neutral-500"
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
               className="p-2.5 rounded-xl bg-gradient-to-r from-tangerine-500 to-orange-500 hover:from-tangerine-400 hover:to-orange-400 disabled:opacity-40 text-black font-bold transition-all shrink-0"
-              title="Send"
+              title="Send Inquiry"
             >
               <Send className="w-4 h-4" />
             </button>
